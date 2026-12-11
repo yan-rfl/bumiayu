@@ -388,11 +388,25 @@ export default function AdminDashboardPage() {
 
       // Ambil profil terbaru dari tabel profiles untuk memastikan perubahan nama/username selalu tersinkronisasi
       try {
-        const { data: dbProfile } = await supabase
+        let { data: dbProfile } = await supabase
           .from('profiles')
           .select('*')
           .eq('id', activeUser.id)
           .maybeSingle();
+
+        // Fallback jika ID di localStorage berasal dari sesi DB lama: cocokkan berdasarkan username
+        if (!dbProfile) {
+          const fallbackUsername =
+            (activeUser as { username?: string })?.username || activeUser.user_metadata?.username;
+          if (fallbackUsername) {
+            const { data: byUsername } = await supabase
+              .from('profiles')
+              .select('*')
+              .eq('username', fallbackUsername)
+              .maybeSingle();
+            dbProfile = byUsername;
+          }
+        }
 
         if (dbProfile) {
           activeUser = {
@@ -416,6 +430,7 @@ export default function AdminDashboardPage() {
       await loadInventoryAndAudit();
       await loadOrders();
       await loadStores();
+      await loadRoutes();
     }
     init();
 

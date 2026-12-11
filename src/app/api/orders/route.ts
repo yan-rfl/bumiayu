@@ -60,6 +60,30 @@ export async function POST(req: NextRequest) {
 
     const supabase = createAdminClient();
 
+    // 0. Pastikan sales_id valid terhadap tabel profiles (cegah FK error jika sesi lama/admin)
+    let validSalesId = sales_id;
+    if (sales_id) {
+      const { data: pCheck } = await supabase.from('profiles').select('id').eq('id', sales_id).maybeSingle();
+      if (!pCheck) validSalesId = null;
+    }
+    if (!validSalesId) {
+      const { data: defSales } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('role', 'sales')
+        .limit(1)
+        .maybeSingle();
+      if (defSales) {
+        validSalesId = defSales.id;
+      } else {
+        const { data: defProfile } = await supabase.from('profiles').select('id').limit(1).maybeSingle();
+        validSalesId = defProfile?.id;
+      }
+    }
+    if (!validSalesId) {
+      return NextResponse.json({ error: 'Akun sales/admin belum tersedia di database.' }, { status: 400 });
+    }
+
     // 1. Cek status toko (Plafon Piutang & Double Order / Jatuh Tempo)
     const { data: store, error: storeErr } = await supabase
       .from('stores')
@@ -109,7 +133,7 @@ export async function POST(req: NextRequest) {
       .insert({
         order_no: orderNo,
         store_id,
-        sales_id,
+        sales_id: validSalesId,
         order_date: today,
         delivery_date: delivery_date || today,
         status: orderStatus,
@@ -154,7 +178,7 @@ export async function POST(req: NextRequest) {
 
     // 7. Catat Audit Trail
     await supabase.from('audit_trails').insert({
-      user_id: sales_id,
+      user_id: validSalesId,
       action_type: 'CREATE',
       module: 'SALES_ORDER',
       record_id: orderNo,
