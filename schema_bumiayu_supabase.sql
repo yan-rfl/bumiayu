@@ -77,7 +77,7 @@ CREATE TABLE products (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     sku VARCHAR(50) UNIQUE NOT NULL, -- Kode SKU
     name VARCHAR(150) NOT NULL, -- Contoh: Charm Safe Night 35cm
-    category VARCHAR(50) DEFAULT 'Charm',
+    category VARCHAR(50) DEFAULT 'Umum',
     base_unit VARCHAR(10) NOT NULL DEFAULT 'PCS', -- Satuan dasar terendah
     description TEXT,
     is_active BOOLEAN NOT NULL DEFAULT true,

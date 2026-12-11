@@ -106,19 +106,19 @@ export async function PATCH(
       return NextResponse.json({ error: profileErr.message }, { status: 400 });
     }
 
-    // 5. Catat ke audit_logs jika admin_id diberikan
+    // 5. Catat ke audit_trails jika admin_id diberikan
     if (admin_id) {
       try {
-        await supabase.from('audit_logs').insert({
-          action_type: 'UPDATE_USER',
+        await supabase.from('audit_trails').insert({
           user_id: admin_id,
-          target_table: 'profiles',
-          target_id: id,
-          description: `Admin memperbarui data pengguna: ${cleanName} (@${cleanUsername})`,
-          metadata: {
+          action_type: 'UPDATE',
+          module: 'USER_MANAGEMENT',
+          record_id: id,
+          new_value: {
             updated_fields: Object.keys(profileUpdatePayload),
             password_changed: Boolean(password && password.trim().length > 0),
           },
+          notes: `Admin memperbarui data pengguna: ${cleanName} (@${cleanUsername})`,
         });
       } catch (logErr) {
         console.error('Audit log error (non-fatal):', logErr);
