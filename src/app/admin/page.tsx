@@ -47,7 +47,6 @@ import {
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import ContinuousFormInvoice from '@/components/ContinuousFormInvoice';
-import StockCardPrintView from '@/components/StockCardPrintView';
 import DateDropdownPicker from '@/components/DateDropdownPicker';
 import SearchableStoreSelect from '@/components/SearchableStoreSelect';
 import TransactionItemsTable, { TransactionItemRow } from '@/components/TransactionItemsTable';
@@ -224,13 +223,10 @@ export default function AdminDashboardPage() {
   const [inventoryList, setInventoryList] = useState<any[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [refreshingSnapshot, setRefreshingSnapshot] = useState(false);
-  const [printingStockCards, setPrintingStockCards] = useState<any[]>([]);
-  const [stockCardPaperFormat, setStockCardPaperFormat] = useState<'a4' | 'continuous_half'>('a4');
   const [exportingStockCardExcel, setExportingStockCardExcel] = useState(false);
 
   const handleExportStockCardExcel = async () => {
-    const targetProducts = printingStockCards.length > 0 ? printingStockCards : filteredAndSortedInventory;
-    if (targetProducts.length === 0) {
+    if (filteredAndSortedInventory.length === 0) {
       showToast('Tidak ada data produk untuk diekspor.', 'info');
       return;
     }
@@ -240,9 +236,9 @@ export default function AdminDashboardPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          products: targetProducts,
+          products: filteredAndSortedInventory,
           printedBy: adminUser?.full_name || adminUser?.user_metadata?.full_name || 'Admin',
-          paperFormat: stockCardPaperFormat,
+          paperFormat: 'a4',
         }),
       });
       if (!res.ok) {
@@ -498,7 +494,6 @@ export default function AdminDashboardPage() {
     isAddPurchaseModalOpen ||
     isAddSalesOrderModalOpen ||
     printingOrdersList.length > 0 ||
-    printingStockCards.length > 0 ||
     isAddProductModalOpen ||
     isAddStoreModalOpen ||
     editingProduct ||
@@ -1363,8 +1358,7 @@ export default function AdminDashboardPage() {
   ).length;
 
   return (
-    <>
-    <div className={`min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-16 font-sans ${printingStockCards.length > 0 ? 'print:hidden' : ''}`}>
+    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-16 font-sans">
       {/* Top Header Admin */}
       <header className="sticky top-0 z-40 px-3 sm:px-6 py-2.5 sm:py-3.5 bg-white/95 dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 backdrop-blur-md flex items-center justify-between">
         <div className="flex items-center gap-2.5 sm:gap-3">
@@ -2586,18 +2580,13 @@ export default function AdminDashboardPage() {
 
                 <button
                   type="button"
-                  onClick={() => {
-                    if (filteredAndSortedInventory.length === 0) {
-                      showToast('Tidak ada produk untuk dicetak kartu stoknya.', 'info');
-                      return;
-                    }
-                    setPrintingStockCards(filteredAndSortedInventory);
-                  }}
-                  className="px-3.5 py-2 rounded-xl border border-emerald-600/40 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer"
-                  title="Cetak kartu stok untuk produk yang sedang ditampilkan"
+                  onClick={handleExportStockCardExcel}
+                  disabled={exportingStockCardExcel}
+                  className="px-3.5 py-2 rounded-xl border border-emerald-600/40 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                  title="Export kartu stok (.xlsx) untuk produk yang sedang ditampilkan"
                 >
-                  <Printer className="w-4 h-4" />
-                  Cetak Kartu Stok
+                  <FileSpreadsheet className="w-4 h-4" />
+                  {exportingStockCardExcel ? 'Menyiapkan Excel...' : 'Export Kartu Stok (.xlsx)'}
                 </button>
 
                 <button
@@ -4015,67 +4004,6 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* MODAL PRATINJAU CETAK KARTU STOK */}
-      {printingStockCards.length > 0 && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
-          <div className="w-full max-w-4xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3 dark:border-slate-800">
-              <div>
-                <h3 className="font-bold text-base flex items-center gap-2">
-                  <Printer className="w-5 h-5 text-emerald-600" />
-                  Pratinjau Cetak Kartu Stok
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Tabel cross-check stok sistem vs stok aktual untuk {printingStockCards.length} produk.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  value={stockCardPaperFormat}
-                  onChange={(e) => setStockCardPaperFormat(e.target.value as 'a4' | 'continuous_half')}
-                  className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
-                >
-                  <option value="a4">A4 / PDF (20 Baris / Hal)</option>
-                  <option value="continuous_half">Continuous 9.5x5.5&quot; (10 Baris / Hal)</option>
-                </select>
-                <button
-                  type="button"
-                  onClick={handleExportStockCardExcel}
-                  disabled={exportingStockCardExcel}
-                  className="px-4 py-2 rounded-xl border border-emerald-600/40 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  <FileSpreadsheet className="w-4 h-4" />
-                  {exportingStockCardExcel ? 'Menyiapkan...' : 'Export Excel (.xlsx)'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-600/30 cursor-pointer"
-                >
-                  <Printer className="w-4 h-4" />
-                  Cetak Kartu Stok
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPrintingStockCards([])}
-                  className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-6 max-h-[70vh] overflow-y-auto p-3 bg-slate-100 dark:bg-slate-950 rounded-xl">
-              <StockCardPrintView
-                products={printingStockCards}
-                printedBy={adminUser?.full_name || adminUser?.user_metadata?.full_name || 'Admin'}
-                paperFormat={stockCardPaperFormat}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* TOAST CONTAINER & CUSTOM MODAL DIALOG */}
       <ToastContainer
         toasts={toasts}
@@ -4083,17 +4011,5 @@ export default function AdminDashboardPage() {
       />
       <CustomModalDialog config={modalDialog} onClose={() => setModalDialog(null)} />
     </div>
-
-    {/* AREA KHUSUS PRINT KARTU STOK (Tampil hanya saat window.print()) */}
-    {printingStockCards.length > 0 && (
-      <div className="hidden print:block bg-white text-black p-2">
-        <StockCardPrintView
-          products={printingStockCards}
-          printedBy={adminUser?.full_name || adminUser?.user_metadata?.full_name || 'Admin'}
-          paperFormat={stockCardPaperFormat}
-        />
-      </div>
-    )}
-    </>
   );
 }
