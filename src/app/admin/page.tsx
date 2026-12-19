@@ -224,6 +224,7 @@ export default function AdminDashboardPage() {
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [refreshingSnapshot, setRefreshingSnapshot] = useState(false);
   const [printingStockCards, setPrintingStockCards] = useState<any[]>([]);
+  const [stockCardPaperFormat, setStockCardPaperFormat] = useState<'a4' | 'continuous_half'>('a4');
 
   // Search & Sorting Produk Master
   const [searchInventory, setSearchInventory] = useState('');
@@ -3987,7 +3988,15 @@ export default function AdminDashboardPage() {
                   Tabel cross-check stok sistem vs stok aktual untuk {printingStockCards.length} produk.
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={stockCardPaperFormat}
+                  onChange={(e) => setStockCardPaperFormat(e.target.value as 'a4' | 'continuous_half')}
+                  className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                >
+                  <option value="a4">A4 / PDF (25 Baris / Hal)</option>
+                  <option value="continuous_half">Continuous 9.5x5.5&quot; (12 Baris / Hal)</option>
+                </select>
                 <button
                   type="button"
                   onClick={() => window.print()}
@@ -4010,6 +4019,7 @@ export default function AdminDashboardPage() {
               <StockCardPrintView
                 products={printingStockCards}
                 printedBy={adminUser?.full_name || adminUser?.user_metadata?.full_name || 'Admin'}
+                paperFormat={stockCardPaperFormat}
               />
             </div>
           </div>
@@ -4030,6 +4040,7 @@ export default function AdminDashboardPage() {
         <StockCardPrintView
           products={printingStockCards}
           printedBy={adminUser?.full_name || adminUser?.user_metadata?.full_name || 'Admin'}
+          paperFormat={stockCardPaperFormat}
         />
       </div>
     )}
