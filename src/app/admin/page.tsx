@@ -43,6 +43,7 @@ import {
   ShoppingCart,
   UserPlus,
   Settings,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import ContinuousFormInvoice from '@/components/ContinuousFormInvoice';
@@ -225,6 +226,46 @@ export default function AdminDashboardPage() {
   const [refreshingSnapshot, setRefreshingSnapshot] = useState(false);
   const [printingStockCards, setPrintingStockCards] = useState<any[]>([]);
   const [stockCardPaperFormat, setStockCardPaperFormat] = useState<'a4' | 'continuous_half'>('a4');
+  const [exportingStockCardExcel, setExportingStockCardExcel] = useState(false);
+
+  const handleExportStockCardExcel = async () => {
+    const targetProducts = printingStockCards.length > 0 ? printingStockCards : filteredAndSortedInventory;
+    if (targetProducts.length === 0) {
+      showToast('Tidak ada data produk untuk diekspor.', 'info');
+      return;
+    }
+    setExportingStockCardExcel(true);
+    try {
+      const res = await fetch('/api/inventory/export-stock-card', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          products: targetProducts,
+          printedBy: adminUser?.full_name || adminUser?.user_metadata?.full_name || 'Admin',
+          paperFormat: stockCardPaperFormat,
+        }),
+      });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || 'Gagal membuat file Excel.');
+      }
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const todayStr = new Date().toISOString().split('T')[0];
+      a.download = `Kartu-Stok-BumiAyu-${todayStr}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+      showToast('File Excel Kartu Stok berhasil diunduh!', 'success');
+    } catch (err: any) {
+      showToast(err.message || 'Gagal mengekspor Excel.', 'error');
+    } finally {
+      setExportingStockCardExcel(false);
+    }
+  };
 
   // Search & Sorting Produk Master
   const [searchInventory, setSearchInventory] = useState('');
@@ -3997,6 +4038,15 @@ export default function AdminDashboardPage() {
                   <option value="a4">A4 / PDF (20 Baris / Hal)</option>
                   <option value="continuous_half">Continuous 9.5x5.5&quot; (10 Baris / Hal)</option>
                 </select>
+                <button
+                  type="button"
+                  onClick={handleExportStockCardExcel}
+                  disabled={exportingStockCardExcel}
+                  className="px-4 py-2 rounded-xl border border-emerald-600/40 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  {exportingStockCardExcel ? 'Menyiapkan...' : 'Export Excel (.xlsx)'}
+                </button>
                 <button
                   type="button"
                   onClick={() => window.print()}
