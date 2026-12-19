@@ -3994,8 +3994,8 @@ export default function AdminDashboardPage() {
                   onChange={(e) => setStockCardPaperFormat(e.target.value as 'a4' | 'continuous_half')}
                   className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
                 >
-                  <option value="a4">A4 / PDF (18 Baris / Hal)</option>
-                  <option value="continuous_half">Continuous 9.5x5.5&quot; (8 Baris / Hal)</option>
+                  <option value="a4">A4 / PDF (20 Baris / Hal)</option>
+                  <option value="continuous_half">Continuous 9.5x5.5&quot; (10 Baris / Hal)</option>
                 </select>
                 <button
                   type="button"
