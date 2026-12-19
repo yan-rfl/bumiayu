@@ -121,6 +121,7 @@ export default function ContinuousFormInvoice({
   const fmt = (val: number) => Number(val || 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   const activeFontSize = template.fontSize || '10px';
+  const pageMinHeight = template.paperSize === 'continuous_a4' ? '10.5in' : '5.1in';
 
   return (
     <div className="space-y-6 print:space-y-0 font-mono">
@@ -132,10 +133,11 @@ export default function ContinuousFormInvoice({
         return (
           <div
             key={pageIdx}
-            className="w-full max-w-4xl mx-auto p-4 sm:p-6 bg-[#fafaf7] text-slate-900 border border-slate-300 shadow-xs print:shadow-none print:border-none print:p-0 print:m-0 leading-tight"
+            className="w-full max-w-4xl mx-auto p-4 sm:p-6 bg-[#fafaf7] text-slate-900 border border-slate-300 shadow-xs print:shadow-none print:border-none print:p-0 print:m-0 leading-tight flex flex-col"
             style={{
               fontFamily: 'Courier New, Courier, monospace',
               fontSize: activeFontSize,
+              minHeight: pageMinHeight,
               pageBreakAfter: isLastPage ? 'auto' : 'always',
             }}
           >
@@ -213,7 +215,8 @@ export default function ContinuousFormInvoice({
             {/* ================================================================= */}
             {/* TABEL RINCIAN PRODUK (Padat & Efisien, Muat 11+ Item)              */}
             {/* ================================================================= */}
-            <table className="w-full text-left border-collapse mb-1.5">
+            <div className="flex-1 mb-2">
+              <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-t border-b border-black font-bold uppercase">
                   {template.showItemNo && <th className="py-0.5 w-7 text-center">No.</th>}
@@ -268,11 +271,12 @@ export default function ContinuousFormInvoice({
                   );
                 })}
               </tbody>
-            </table>
+              </table>
+            </div>
 
             {/* Indikator Bersambung jika belum halaman terakhir */}
             {!isLastPage && (
-              <div className="py-1 text-right border-t border-b border-black text-[9px] italic text-slate-600">
+              <div className="mt-auto py-1 text-right border-t border-b border-black text-[9px] italic text-slate-600">
                 (Bersambung ke Halaman {pageIdx + 2}...)
               </div>
             )}
@@ -281,7 +285,7 @@ export default function ContinuousFormInvoice({
             {/* FOOTER FAKTUR (Hanya di Halaman Terakhir, Sesuai Foto 1 & Foto 2)  */}
             {/* ================================================================= */}
             {isLastPage && (
-              <div className="pt-1.5 border-t border-black space-y-1.5" style={{ fontSize: '95%' }}>
+              <div className="mt-auto pt-1.5 border-t border-black space-y-1.5" style={{ fontSize: '95%' }}>
                 <div className="grid grid-cols-12 gap-2">
                   {/* Kolom 1 (Kiri): Keterangan, Tanda Tangan & Terbilang */}
                   <div className="col-span-5 flex flex-col justify-between">
