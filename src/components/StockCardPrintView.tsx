@@ -54,8 +54,8 @@ export default function StockCardPrintView({
       : `${whole.toLocaleString('id-ID')} ${largest.unit_name}`;
   };
 
-  // Pecah produk menjadi halaman eksplisit agar tidak pernah terpotong di tengah baris saat Save PDF / Print
-  const rowsPerPage = paperFormat === 'continuous_half' ? 12 : 25;
+  // Pecah produk menjadi halaman eksplisit dengan batas aman agar tidak pernah melewati tinggi A4/Letter walau nama produk 2 baris
+  const rowsPerPage = paperFormat === 'continuous_half' ? 8 : 18;
   const totalPages = Math.max(1, Math.ceil(products.length / rowsPerPage));
   const pages: StockCardProduct[][] = [];
   for (let i = 0; i < totalPages; i++) {
@@ -72,7 +72,7 @@ export default function StockCardPrintView({
         return (
           <div
             key={pageIdx}
-            className="w-full max-w-4xl mx-auto bg-white text-black border border-slate-400 p-4 sm:p-5 shadow-xs print:shadow-none print:border-none print:p-0 print:m-0 flex flex-col"
+            className="w-full max-w-4xl mx-auto bg-white text-black border border-slate-400 p-4 sm:p-5 shadow-xs print:shadow-none print:border-none print:p-0 print:m-0 block"
             style={{
               fontFamily: 'Courier New, Courier, monospace',
               pageBreakAfter: isLastPage ? 'auto' : 'always',
@@ -123,11 +123,11 @@ export default function StockCardPrintView({
             <table className="w-full border-collapse border border-black text-[10px]">
               <thead>
                 <tr className="bg-slate-100 print:bg-slate-100 font-bold uppercase text-left">
-                  <th className="border border-black py-1 px-1.5 w-9 text-center">No</th>
-                  <th className="border border-black py-1 px-2 w-24">Kode Item</th>
+                  <th className="border border-black py-1 px-1 w-8 text-center">No</th>
+                  <th className="border border-black py-1 px-1.5 w-20">Kode Item</th>
                   <th className="border border-black py-1 px-2">Nama Item</th>
-                  <th className="border border-black py-1 px-2 w-40 text-right">Stok Sistem</th>
-                  <th className="border border-black py-1 px-2 w-32 text-center">Stok Aktual</th>
+                  <th className="border border-black py-1 px-1.5 w-36 text-right">Stok Sistem</th>
+                  <th className="border border-black py-1 px-1.5 w-28 text-center">Stok Aktual</th>
                 </tr>
               </thead>
               <tbody>
@@ -142,17 +142,17 @@ export default function StockCardPrintView({
                   );
 
                   return (
-                    <tr key={prod.id || globalIdx}>
-                      <td className="border border-black py-1 px-1.5 text-center align-middle">
+                    <tr key={prod.id || globalIdx} className="break-inside-avoid">
+                      <td className="border border-black py-1 px-1 text-center align-middle">
                         {globalIdx}
                       </td>
-                      <td className="border border-black py-1 px-2 font-bold uppercase align-middle whitespace-nowrap">
+                      <td className="border border-black py-1 px-1.5 font-bold uppercase align-middle whitespace-nowrap">
                         {prod.sku}
                       </td>
                       <td className="border border-black py-1 px-2 font-semibold align-middle">
                         {prod.name}
                       </td>
-                      <td className="border border-black py-1 px-2 text-right align-middle whitespace-nowrap">
+                      <td className="border border-black py-1 px-1.5 text-right align-middle whitespace-nowrap">
                         <span className="font-bold">
                           {currentStock.toLocaleString('id-ID')} {baseUnit}
                         </span>
@@ -162,7 +162,7 @@ export default function StockCardPrintView({
                           </span>
                         )}
                       </td>
-                      <td className="border border-black py-1 px-2 align-middle"></td>
+                      <td className="border border-black py-1 px-1.5 align-middle"></td>
                     </tr>
                   );
                 })}
