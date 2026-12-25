@@ -221,13 +221,13 @@ export default function ContinuousFormInvoice({
               <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-t border-b border-black font-bold uppercase">
-                  {template.showItemNo && <th className="py-0.5 w-7 text-center">No.</th>}
-                  {template.showItemSku && <th className="py-0.5 w-24">Kode Item</th>}
-                  <th className="py-0.5">Nama Item</th>
-                  <th className="py-0.5 text-right w-24">Jml Satuan</th>
-                  <th className="py-0.5 text-right w-24">Harga</th>
-                  {template.showDiscountCol && <th className="py-0.5 text-right w-16">Pot</th>}
-                  <th className="py-0.5 text-right w-28">Total</th>
+                  {template.showItemNo && <th className="py-0.5 pr-1.5 text-center whitespace-nowrap">No.</th>}
+                  {template.showItemSku && <th className="py-0.5 pr-2 whitespace-nowrap">Kode Item</th>}
+                  <th className="py-0.5 pr-2 w-full">Nama Item</th>
+                  <th className="py-0.5 px-1.5 text-right whitespace-nowrap">Jml Satuan</th>
+                  <th className="py-0.5 px-1.5 text-right whitespace-nowrap">Harga</th>
+                  {template.showDiscountCol && <th className="py-0.5 px-1.5 text-right whitespace-nowrap">Pot</th>}
+                  <th className="py-0.5 pl-1.5 text-right whitespace-nowrap">Total</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-dotted divide-slate-300">
@@ -244,29 +244,29 @@ export default function ContinuousFormInvoice({
                   return (
                     <tr key={itemIdx} className="hover:bg-slate-100/50">
                       {template.showItemNo && (
-                        <td className="py-0.5 text-center align-top">{globalIdx}</td>
+                        <td className="py-0.5 pr-1.5 text-center align-top whitespace-nowrap">{globalIdx}</td>
                       )}
                       {template.showItemSku && (
-                        <td className="py-0.5 align-top font-mono font-semibold uppercase">
+                        <td className="py-0.5 pr-2 align-top font-mono font-semibold uppercase whitespace-nowrap">
                           {it.sku || '-'}
                         </td>
                       )}
-                      <td className="py-0.5 align-top">
+                      <td className="py-0.5 pr-2 align-top">
                         <span className="font-bold">{it.name}</span>
                       </td>
-                      <td className="py-0.5 text-right align-top whitespace-nowrap">
+                      <td className="py-0.5 px-1.5 text-right align-top whitespace-nowrap">
                         {Number(it.quantity || 0).toLocaleString('id-ID', { minimumFractionDigits: 2 })}{' '}
                         <span className="font-semibold">{it.unit_name}</span>
                       </td>
-                      <td className="py-0.5 text-right align-top whitespace-nowrap">
+                      <td className="py-0.5 px-1.5 text-right align-top whitespace-nowrap">
                         {fmt(it.unit_price)}
                       </td>
                       {template.showDiscountCol && (
-                        <td className="py-0.5 text-right align-top whitespace-nowrap">
+                        <td className="py-0.5 px-1.5 text-right align-top whitespace-nowrap">
                           {discountPct > 0 ? `${discountPct}%` : '0,00'}
                         </td>
                       )}
-                      <td className="py-0.5 text-right align-top font-bold whitespace-nowrap">
+                      <td className="py-0.5 pl-1.5 text-right align-top font-bold whitespace-nowrap">
                         {fmt(it.total_price)}
                       </td>
                     </tr>
