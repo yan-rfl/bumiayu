@@ -133,8 +133,8 @@ export default function ContinuousFormInvoice({
         return (
           <div
             key={pageIdx}
-            className={`w-full max-w-4xl mx-auto p-4 sm:p-6 bg-[#fafaf7] text-slate-900 border border-slate-300 shadow-xs print:shadow-none print:border-none print:max-w-none print:w-full print:bg-white print:text-black print:px-7 print:py-4 print:m-0 leading-tight flex flex-col invoice-print-force-black ${
-              isA4 ? 'min-h-[10.5in] print:min-h-[10.5in]' : 'min-h-[5.1in] print:min-h-[5.3in]'
+            className={`w-full max-w-4xl mx-auto p-4 sm:p-6 bg-[#fafaf7] text-slate-900 border border-slate-300 shadow-xs print:shadow-none print:border-none print:max-w-none print:w-full print:bg-white print:text-black print:px-6 print:py-4 print:m-0 leading-tight flex flex-col invoice-print-force-black ${
+              isA4 ? 'min-h-[10.5in] print:min-h-[10.5in]' : 'min-h-[5.1in] print:min-h-[4.9in]'
             }`}
             style={{
               fontFamily: 'Courier New, Courier, monospace',

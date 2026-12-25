@@ -4016,7 +4016,7 @@ export default function AdminDashboardPage() {
     {/* AREA KHUSUS PRINT FAKTUR (Hanya tampil saat window.print(), tanpa UI modal/navbar/URL) */}
     {printingOrdersList.length > 0 && (
       <div className="hidden print:block bg-white text-black">
-        <style>{`@media print { @page { size: ${invoiceTemplate?.paperSize === 'continuous_a4' ? 'A4 portrait' : '9.5in 5.5in'}; margin: 0; } }`}</style>
+        <style>{`@media print { @page { margin: 0; } }`}</style>
         {printingOrdersList.map((orderItem, oIdx) => (
           <div
             key={orderItem.id}
