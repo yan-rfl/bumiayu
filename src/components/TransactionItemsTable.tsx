@@ -37,11 +37,14 @@ export default function TransactionItemsTable({
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const searchContainerRef = useRef<HTMLDivElement>(null);
 
-  // Filter produk berdasarkan SKU atau Nama
+  // Filter & urutkan produk A-Z berdasarkan Nama, tampilkan seluruh item saat dropdown dibuka
   const searchResults = useMemo(() => {
-    if (!searchQuery.trim()) return inventoryProducts.slice(0, 15);
+    const sorted = [...inventoryProducts].sort((a, b) =>
+      (a.name || '').localeCompare(b.name || '', undefined, { numeric: true })
+    );
+    if (!searchQuery.trim()) return sorted;
     const q = searchQuery.toLowerCase().trim();
-    return inventoryProducts.filter((p) => {
+    return sorted.filter((p) => {
       const matchSku = (p.sku || '').toLowerCase().includes(q);
       const matchName = (p.name || '').toLowerCase().includes(q);
       return matchSku || matchName;

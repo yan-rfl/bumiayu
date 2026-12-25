@@ -647,11 +647,13 @@ export default function SalesPWAPage() {
     return matchSearch;
   });
 
-  const filteredProducts = products.filter(
-    (p) =>
-      p.name.toLowerCase().includes(searchProduct.toLowerCase()) ||
-      p.sku.toLowerCase().includes(searchProduct.toLowerCase())
-  );
+  const filteredProducts = products
+    .filter(
+      (p) =>
+        p.name.toLowerCase().includes(searchProduct.toLowerCase()) ||
+        p.sku.toLowerCase().includes(searchProduct.toLowerCase())
+    )
+    .sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { numeric: true }));
 
   // 7 Hari Terakhir untuk filter riwayat (Maksimal H-7)
   const [last7DaysOptions, setLast7DaysOptions] = useState<{ dateStr: string; label: string }[]>([]);

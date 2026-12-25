@@ -276,18 +276,15 @@ export default function ContinuousFormInvoice({
               </table>
             </div>
 
-            {/* Indikator Bersambung jika belum halaman terakhir */}
-            {!isLastPage && (
-              <div className="mt-auto py-1 text-right border-t border-b border-black text-[9px] italic text-slate-600">
-                (Bersambung ke Halaman {pageIdx + 2}...)
-              </div>
-            )}
-
             {/* ================================================================= */}
-            {/* FOOTER FAKTUR (Hanya di Halaman Terakhir, Sesuai Foto 1 & Foto 2)  */}
+            {/* FOOTER FAKTUR (Tampil di Setiap Halaman seperti iPos 5)            */}
             {/* ================================================================= */}
-            {isLastPage && (
-              <div className="mt-auto pt-1.5 border-t border-black space-y-1.5 font-normal" style={{ fontSize: '95%' }}>
+            <div className="mt-auto pt-1.5 border-t border-black space-y-1.5 font-normal" style={{ fontSize: '95%' }}>
+              {!isLastPage && (
+                <div className="text-right text-[9px] italic text-slate-600">
+                  (Bersambung ke Halaman {pageIdx + 2}...)
+                </div>
+              )}
                 <div className="grid grid-cols-12 gap-4">
                   {/* Kolom 1 (Kiri): Keterangan, Tanda Tangan & Terbilang */}
                   <div className="col-span-5 pr-4 flex flex-col justify-between">
@@ -391,7 +388,6 @@ export default function ContinuousFormInvoice({
                   </div>
                 </div>
               </div>
-            )}
           </div>
         );
       })}
