@@ -699,7 +699,7 @@ export default function SalesPWAPage() {
   }, [stores]);
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 pb-16">
+    <div className={`min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 ${cart.length > 0 && activeTab === 'order' ? 'pb-28' : 'pb-16'}`}>
       {/* HEADER SALES */}
       <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between shadow-2xs">
         <div className="flex items-center gap-3">
@@ -1053,27 +1053,29 @@ export default function SalesPWAPage() {
             )}
           </div>
 
-          {/* FOOTER RINGKASAN & TOMBOL SELESAIKAN PESANAN (MENEMPEL DI FOOTER HALAMAN, BUKAN FLOATING) */}
+          {/* BAR RINGKASAN & TOMBOL SELESAIKAN PESANAN (FIXED DI BAWAH LAYAR) */}
           {cart.length > 0 && (
-            <div className="mt-5 p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-emerald-500 shadow-sm flex items-center justify-between gap-3 animate-in fade-in">
-              <div className="min-w-0">
-                <div className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                  <ShoppingBag className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>{totalItemCount} Item ({cart.length} macam)</span>
+            <div className="fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t-2 border-emerald-500 shadow-2xl px-4 py-3 animate-in fade-in">
+              <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                    <ShoppingBag className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>{totalItemCount} Item ({cart.length} macam)</span>
+                  </div>
+                  <div className="text-base sm:text-lg font-black text-emerald-700 dark:text-emerald-400 truncate">
+                    Rp {cartTotal.toLocaleString('id-ID')}
+                  </div>
                 </div>
-                <div className="text-base sm:text-lg font-black text-emerald-700 dark:text-emerald-400 truncate">
-                  Rp {cartTotal.toLocaleString('id-ID')}
-                </div>
-              </div>
 
-              <button
-                type="button"
-                onClick={() => setIsReviewOrderModalOpen(true)}
-                className="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-emerald-600/30 flex items-center gap-2 transition-all shrink-0 cursor-pointer"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                Selesaikan Pesanan
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setIsReviewOrderModalOpen(true)}
+                  className="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-emerald-600/30 flex items-center gap-2 transition-all shrink-0 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  Selesaikan Pesanan
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -1126,50 +1128,54 @@ export default function SalesPWAPage() {
                 <span>Rincian Barang ({cart.length} macam produk)</span>
                 <span className="text-[11px] text-slate-400 font-normal">Total {totalItemCount} item</span>
               </div>
-              <div className="space-y-2 max-h-56 overflow-y-auto pr-1 divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1 divide-y divide-slate-100 dark:divide-slate-800">
                 {cart.map((item, idx) => (
                   <div
                     key={`${item.product_id}-${item.product_unit_id}`}
-                    className="pt-2 first:pt-0 flex items-center justify-between text-xs"
+                    className="pt-2.5 first:pt-0 space-y-1.5 text-xs"
                   >
-                    <div className="flex-1 pr-2 min-w-0">
-                      <div className="font-bold text-slate-800 dark:text-slate-200 truncate">
+                    {/* Baris 1: Nama Produk Lengkap (tidak terpotong) */}
+                    <div>
+                      <div className="font-bold text-slate-800 dark:text-slate-100 leading-snug">
                         {item.product_name}
                       </div>
-                      <div className="text-[10px] text-slate-400 font-semibold font-mono">
+                      <div className="text-[10px] text-slate-400 font-semibold font-mono mt-0.5">
                         {item.unit_name} @ Rp {item.unit_price.toLocaleString('id-ID')}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => removeFromCart(idx)}
-                        title="Hapus item"
-                        className="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
+                    {/* Baris 2: Kontrol Qty & Subtotal */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => removeFromCart(idx)}
+                          title="Hapus item"
+                          className="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
 
-                      <div className="flex items-center border border-slate-300 dark:border-slate-700 rounded-lg overflow-hidden bg-white dark:bg-slate-950">
-                        <button
-                          type="button"
-                          onClick={() => updateQuantity(idx, item.quantity - 1)}
-                          className="w-6 h-6 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold transition-colors"
-                        >
-                          <Minus className="w-2.5 h-2.5" />
-                        </button>
-                        <span className="w-7 text-center text-xs font-extrabold">{item.quantity}</span>
-                        <button
-                          type="button"
-                          onClick={() => updateQuantity(idx, item.quantity + 1)}
-                          className="w-6 h-6 flex items-center justify-center bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors"
-                        >
-                          <Plus className="w-2.5 h-2.5" />
-                        </button>
+                        <div className="flex items-center border border-slate-300 dark:border-slate-700 rounded-lg overflow-hidden bg-white dark:bg-slate-950">
+                          <button
+                            type="button"
+                            onClick={() => updateQuantity(idx, item.quantity - 1)}
+                            className="w-7 h-7 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold transition-colors"
+                          >
+                            <Minus className="w-3 h-3" />
+                          </button>
+                          <span className="w-8 text-center text-xs font-extrabold">{item.quantity}</span>
+                          <button
+                            type="button"
+                            onClick={() => updateQuantity(idx, item.quantity + 1)}
+                            className="w-7 h-7 flex items-center justify-center bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors"
+                          >
+                            <Plus className="w-3 h-3" />
+                          </button>
+                        </div>
                       </div>
 
-                      <div className="w-20 text-right font-extrabold text-xs">
+                      <div className="text-right font-extrabold text-xs text-slate-900 dark:text-slate-100">
                         Rp {item.total_price.toLocaleString('id-ID')}
                       </div>
                     </div>
@@ -1183,16 +1189,19 @@ export default function SalesPWAPage() {
               <label className="text-xs font-bold block mb-1 text-slate-700 dark:text-slate-300">
                 Metode Pembayaran:
               </label>
-              <select
-                value={orderTopDays}
-                onChange={(e) => setOrderTopDays(Number(e.target.value))}
-                className="w-full px-3 py-2 text-xs font-bold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
-              >
-                <option value={0}>Tunai / Cash (0 Hari)</option>
-                <option value={7}>Kredit / TOP 7 Hari</option>
-                <option value={14}>Kredit / TOP 14 Hari</option>
-                <option value={30}>Kredit / TOP 30 Hari</option>
-              </select>
+              <div className="relative">
+                <select
+                  value={orderTopDays}
+                  onChange={(e) => setOrderTopDays(Number(e.target.value))}
+                  className="w-full appearance-none pl-3 pr-8 py-2 text-xs font-bold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+                >
+                  <option value={0}>Tunai / Cash (0 Hari)</option>
+                  <option value={7}>Kredit / TOP 7 Hari</option>
+                  <option value={14}>Kredit / TOP 14 Hari</option>
+                  <option value={30}>Kredit / TOP 30 Hari</option>
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
             </div>
 
             {/* Input Catatan Pesanan */}
