@@ -1358,7 +1358,8 @@ export default function AdminDashboardPage() {
   ).length;
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-16 font-sans">
+    <>
+    <div className={`min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-16 font-sans ${printingOrdersList.length > 0 ? 'print:hidden' : ''}`}>
       {/* Top Header Admin */}
       <header className="sticky top-0 z-40 px-3 sm:px-6 py-2.5 sm:py-3.5 bg-white/95 dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 backdrop-blur-md flex items-center justify-between">
         <div className="flex items-center gap-2.5 sm:gap-3">
@@ -4011,5 +4012,45 @@ export default function AdminDashboardPage() {
       />
       <CustomModalDialog config={modalDialog} onClose={() => setModalDialog(null)} />
     </div>
+
+    {/* AREA KHUSUS PRINT FAKTUR (Hanya tampil saat window.print(), tanpa UI modal/navbar/URL) */}
+    {printingOrdersList.length > 0 && (
+      <div className="hidden print:block bg-white text-black">
+        <style>{`@media print { @page { size: ${invoiceTemplate?.paperSize === 'continuous_a4' ? 'A4 portrait' : '9.5in 5.5in'}; margin: 0; } }`}</style>
+        {printingOrdersList.map((orderItem, oIdx) => (
+          <div
+            key={orderItem.id}
+            style={{
+              pageBreakAfter: oIdx === printingOrdersList.length - 1 ? 'auto' : 'always',
+              breakAfter: oIdx === printingOrdersList.length - 1 ? 'auto' : 'page',
+            }}
+          >
+            <ContinuousFormInvoice
+              invoiceNo={`INV-${orderItem.order_no.replace('SO-', '')}`}
+              orderNo={orderItem.order_no}
+              storeName={orderItem.store?.name}
+              storeAddress={orderItem.store?.address}
+              storePhone={orderItem.store?.phone_wa}
+              salesName={orderItem.sales?.full_name || 'Admin'}
+              orderDate={orderItem.order_date}
+              dueDate={orderItem.store?.top_days > 0 ? `${orderItem.store.top_days} Hari (TOP)` : 'Tunai'}
+              notes={orderItem.customer_notes || orderItem.admin_notes}
+              items={orderItem.items.map((it: any) => ({
+                name: it.product?.name || 'Item',
+                sku: it.product?.sku,
+                unit_name: it.unit_name,
+                quantity: it.quantity,
+                unit_price: it.unit_price,
+                discount_percent: it.discount_percent || 0,
+                total_price: it.total_price,
+              }))}
+              grandTotal={orderItem.grand_total}
+              customTemplate={invoiceTemplate || undefined}
+            />
+          </div>
+        ))}
+      </div>
+    )}
+    </>
   );
 }

@@ -99,3 +99,26 @@ select::-ms-expand {
 .dark .text-emerald-300 {
   color: #ddd6b9;
 }
+
+/* Pengaturan Cetak Faktur Dot-Matrix & Hapus Header/Footer URL Browser */
+@media print {
+  @page {
+    margin: 0;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .invoice-print-force-black,
+  .invoice-print-force-black * {
+    color: #000000 !important;
+    border-color: #000000 !important;
+  }
+}
