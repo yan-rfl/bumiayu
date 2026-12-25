@@ -60,7 +60,7 @@ export const DEFAULT_INVOICE_TEMPLATE: InvoiceTemplateConfig = {
   signerLeft: 'Hormat Kami',
   signerRight: 'Penerima',
   itemsPerPage: 11,
-  fontSize: '10px',
+  fontSize: '11px',
 };
 
 interface UserProfile {

@@ -89,7 +89,7 @@ export default function ContinuousFormInvoice({
     signerLeft: 'Hormat Kami',
     signerRight: 'Penerima',
     itemsPerPage: 11, // Default 11 item agar muat 1 faktur
-    fontSize: '10px',
+    fontSize: '11px',
   });
 
   useEffect(() => {
@@ -120,7 +120,7 @@ export default function ContinuousFormInvoice({
   // Format currency helper
   const fmt = (val: number) => Number(val || 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  const activeFontSize = template.fontSize || '10px';
+  const activeFontSize = template.fontSize || '11px';
   const isA4 = template.paperSize === 'continuous_a4';
 
   return (
@@ -133,8 +133,8 @@ export default function ContinuousFormInvoice({
         return (
           <div
             key={pageIdx}
-            className={`w-full max-w-4xl mx-auto p-4 sm:p-6 bg-[#fafaf7] text-slate-900 border border-slate-300 shadow-xs print:shadow-none print:border-none print:max-w-none print:w-full print:bg-white print:text-black print:px-6 print:py-4 print:m-0 leading-tight flex flex-col invoice-print-force-black ${
-              isA4 ? 'min-h-[10.5in] print:min-h-[10.5in]' : 'min-h-[5.1in] print:min-h-[4.9in]'
+            className={`w-full max-w-4xl mx-auto p-4 sm:p-6 bg-[#fafaf7] text-slate-900 border border-slate-300 shadow-xs print:shadow-none print:border-none print:max-w-none print:w-full print:bg-white print:text-black print:px-6 print:pt-8 print:pb-2 print:m-0 leading-tight flex flex-col invoice-print-force-black ${
+              isA4 ? 'min-h-[10.5in] print:min-h-[10.5in]' : 'min-h-[5.1in] print:min-h-[4.75in]'
             }`}
             style={{
               fontFamily: 'Courier New, Courier, monospace',
