@@ -147,12 +147,12 @@ export default function ContinuousFormInvoice({
             {/* HEADER FAKTUR                                                     */}
             {/* ================================================================= */}
             {isFirstPage ? (
-              // Halaman Pertama: Header Faktur Lengkap (Sesuai Foto 1)
-              <div className="grid grid-cols-12 gap-2 pb-1.5 mb-1.5 border-b border-black">
+              // Halaman Pertama: Header Faktur Lengkap (Sesuai iPos 5)
+              <div className="grid grid-cols-12 gap-2 pb-1.5 mb-1">
                 {/* Kolom Kiri: Judul Dokumen & Sub-code */}
                 <div className="col-span-4 flex flex-col justify-between">
                   <div>
-                    <h1 className="font-black tracking-wider uppercase text-black" style={{ fontSize: '130%' }}>
+                    <h1 className="font-bold tracking-wider uppercase text-black" style={{ fontSize: '130%' }}>
                       {template.documentTitle || 'FAKTUR PENJUALAN'}
                     </h1>
                     {template.subHeaderCode?.trim() && (
@@ -163,37 +163,37 @@ export default function ContinuousFormInvoice({
                   </div>
                 </div>
 
-                {/* Kolom Tengah: Info Transaksi & Toko */}
-                <div className="col-span-5 space-y-0.5">
+                {/* Kolom Tengah: Info Transaksi & Toko (tanpa bold) */}
+                <div className="col-span-5 space-y-0.5 font-normal">
                   <div className="flex">
-                    <span className="w-24 font-semibold text-slate-700">No Transaksi</span>
-                    <span>: <strong className="font-bold">{invoiceNo}</strong></span>
+                    <span className="w-24 text-slate-700">No Transaksi</span>
+                    <span>: {invoiceNo}</span>
                   </div>
                   <div className="flex">
-                    <span className="w-24 font-semibold text-slate-700">Tanggal</span>
+                    <span className="w-24 text-slate-700">Tanggal</span>
                     <span>: {orderDate}</span>
                   </div>
                   <div className="flex">
-                    <span className="w-24 font-semibold text-slate-700">Kode Sales</span>
+                    <span className="w-24 text-slate-700">Kode Sales</span>
                     <span>: {salesName}</span>
                   </div>
                   <div className="flex">
-                    <span className="w-24 font-semibold text-slate-700">Pelanggan</span>
-                    <span>: <strong className="font-bold uppercase">{storeName}</strong></span>
+                    <span className="w-24 text-slate-700">Pelanggan</span>
+                    <span className="uppercase">: {storeName}</span>
                   </div>
                   <div className="flex">
-                    <span className="w-24 font-semibold text-slate-700">Alamat</span>
+                    <span className="w-24 text-slate-700">Alamat</span>
                     <span className="truncate">: {storeAddress}</span>
                   </div>
                 </div>
 
-                {/* Kolom Kanan: Dept, User & PPN */}
-                <div className="col-span-3 text-right space-y-0.5">
-                  <div>Dept. : <strong>{template.departmentCode || 'UTM'}</strong></div>
-                  <div>User  : <strong>ADMIN</strong></div>
-                  <div>PPN   : <strong>Non</strong></div>
+                {/* Kolom Kanan: Dept, User & PPN (tanpa bold) */}
+                <div className="col-span-3 text-right space-y-0.5 font-normal">
+                  <div>Dept. : {template.departmentCode || 'UTM'}</div>
+                  <div>User  : ADMIN</div>
+                  <div>PPN   : Non</div>
                   {totalPages > 1 && (
-                    <div className="font-bold text-slate-600 mt-1" style={{ fontSize: '90%' }}>
+                    <div className="text-slate-600 mt-1" style={{ fontSize: '90%' }}>
                       Hal: {pageIdx + 1} / {totalPages}
                     </div>
                   )}
@@ -220,17 +220,17 @@ export default function ContinuousFormInvoice({
             <div className="flex-1 mb-2">
               <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-t border-b border-black font-bold uppercase">
-                  {template.showItemNo && <th className="py-0.5 pr-1.5 text-center whitespace-nowrap">No.</th>}
-                  {template.showItemSku && <th className="py-0.5 pr-2 whitespace-nowrap">Kode Item</th>}
-                  <th className="py-0.5 pr-2 w-full">Nama Item</th>
-                  <th className="py-0.5 px-1.5 text-right whitespace-nowrap">Jml Satuan</th>
-                  <th className="py-0.5 px-1.5 text-right whitespace-nowrap">Harga</th>
-                  {template.showDiscountCol && <th className="py-0.5 px-1.5 text-right whitespace-nowrap">Pot</th>}
-                  <th className="py-0.5 pl-1.5 text-right whitespace-nowrap">Total</th>
+                <tr className="border-t border-b border-black font-bold">
+                  {template.showItemNo && <th className="py-1 pr-2.5 text-center whitespace-nowrap">No.</th>}
+                  {template.showItemSku && <th className="py-1 pr-3 whitespace-nowrap">Kode Item</th>}
+                  <th className="py-1 pr-3 w-full">Nama Item</th>
+                  <th className="py-1 px-3 text-right whitespace-nowrap">Jml Satuan</th>
+                  <th className="py-1 px-3 text-right whitespace-nowrap">Harga</th>
+                  {template.showDiscountCol && <th className="py-1 px-3 text-right whitespace-nowrap">Pot</th>}
+                  <th className="py-1 pl-3 text-right whitespace-nowrap">Total</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-dotted divide-slate-300">
+              <tbody className="divide-y divide-dotted divide-slate-300 font-normal">
                 {pageItems.map((it, itemIdx) => {
                   const globalIdx = pageStartIdx + itemIdx + 1;
                   const rawSubtotal = Number(it.quantity || 0) * Number(it.unit_price || 0);
@@ -244,29 +244,29 @@ export default function ContinuousFormInvoice({
                   return (
                     <tr key={itemIdx} className="hover:bg-slate-100/50">
                       {template.showItemNo && (
-                        <td className="py-0.5 pr-1.5 text-center align-top whitespace-nowrap">{globalIdx}</td>
+                        <td className="py-0.5 pr-2.5 text-center align-top whitespace-nowrap">{globalIdx}</td>
                       )}
                       {template.showItemSku && (
-                        <td className="py-0.5 pr-2 align-top font-mono font-semibold uppercase whitespace-nowrap">
+                        <td className="py-0.5 pr-3 align-top font-mono uppercase whitespace-nowrap">
                           {it.sku || '-'}
                         </td>
                       )}
-                      <td className="py-0.5 pr-2 align-top">
-                        <span className="font-bold">{it.name}</span>
+                      <td className="py-0.5 pr-3 align-top">
+                        <span>{it.name}</span>
                       </td>
-                      <td className="py-0.5 px-1.5 text-right align-top whitespace-nowrap">
+                      <td className="py-0.5 px-3 text-right align-top whitespace-nowrap">
                         {Number(it.quantity || 0).toLocaleString('id-ID', { minimumFractionDigits: 2 })}{' '}
-                        <span className="font-semibold">{it.unit_name}</span>
+                        <span>{it.unit_name}</span>
                       </td>
-                      <td className="py-0.5 px-1.5 text-right align-top whitespace-nowrap">
+                      <td className="py-0.5 px-3 text-right align-top whitespace-nowrap">
                         {fmt(it.unit_price)}
                       </td>
                       {template.showDiscountCol && (
-                        <td className="py-0.5 px-1.5 text-right align-top whitespace-nowrap">
+                        <td className="py-0.5 px-3 text-right align-top whitespace-nowrap">
                           {discountPct > 0 ? `${discountPct}%` : '0,00'}
                         </td>
                       )}
-                      <td className="py-0.5 pl-1.5 text-right align-top font-bold whitespace-nowrap">
+                      <td className="py-0.5 pl-3 text-right align-top whitespace-nowrap">
                         {fmt(it.total_price)}
                       </td>
                     </tr>
@@ -287,55 +287,54 @@ export default function ContinuousFormInvoice({
             {/* FOOTER FAKTUR (Hanya di Halaman Terakhir, Sesuai Foto 1 & Foto 2)  */}
             {/* ================================================================= */}
             {isLastPage && (
-              <div className="mt-auto pt-1.5 border-t border-black space-y-1.5" style={{ fontSize: '95%' }}>
-                <div className="grid grid-cols-12 gap-2">
+              <div className="mt-auto pt-1.5 border-t border-black space-y-1.5 font-normal" style={{ fontSize: '95%' }}>
+                <div className="grid grid-cols-12 gap-4">
                   {/* Kolom 1 (Kiri): Keterangan, Tanda Tangan & Terbilang */}
-                  <div className="col-span-5 flex flex-col justify-between">
+                  <div className="col-span-5 pr-4 flex flex-col justify-between">
                     <div>
-                      {/* Catatan / Keterangan: Hanya render jika tidak kosong (Sesuai Foto 4) */}
+                      {/* Catatan / Keterangan: Hanya render jika tidak kosong */}
                       {notes && notes.trim().length > 0 && (
                         <div className="mb-1">
-                          <span className="font-bold">Keterangan : </span>
-                          <span>{notes.trim()}</span>
+                          <span>Keterangan : {notes.trim()}</span>
                         </div>
                       )}
 
-                      {/* Syarat & Ketentuan dari template: Hanya render jika tidak kosong (Sesuai Foto 4) */}
+                      {/* Syarat & Ketentuan dari template: Hanya render jika tidak kosong */}
                       {template.termsNotes && template.termsNotes.trim().length > 0 && (
                         <div className="mb-1 text-slate-700 whitespace-pre-line leading-relaxed" style={{ fontSize: '90%' }}>
-                          <span className="font-bold">Syarat &amp; Ketentuan:</span>
+                          <span>Syarat &amp; Ketentuan:</span>
                           <br />
                           {template.termsNotes.trim()}
                         </div>
                       )}
                     </div>
 
-                    {/* Tanda Tangan: Cukup 2 Kolom (Hormat Kami & Penerima) Sesuai Foto 1 & 2 */}
-                    <div className="grid grid-cols-2 gap-4 text-center pt-1">
+                    {/* Tanda Tangan: 2 Kolom ringkas agar ada jarak ke kolom tengah */}
+                    <div className="grid grid-cols-2 gap-3 max-w-[230px] text-center pt-1">
                       <div>
-                        <p className="font-bold">{template.signerLeft || 'Hormat Kami'}</p>
+                        <p>{template.signerLeft || 'Hormat Kami'}</p>
                         <div className="h-8 sm:h-9"></div>
-                        <p className="border-t border-dotted border-black pt-0.5">(....................)</p>
+                        <p>(.............)</p>
                       </div>
                       <div>
-                        <p className="font-bold">{template.signerRight || 'Penerima'}</p>
+                        <p>{template.signerRight || 'Penerima'}</p>
                         <div className="h-8 sm:h-9"></div>
-                        <p className="border-t border-dotted border-black pt-0.5">(....................)</p>
+                        <p>(.............)</p>
                       </div>
                     </div>
 
                     {/* Terbilang Huruf Rupiah */}
                     <div className="pt-1 italic text-slate-800" style={{ fontSize: '90%' }}>
-                      <strong>Terbilang : </strong>
+                      <span>Terbilang : </span>
                       <span className="capitalize">{angkaTerbilang(grandTotal)}</span>
                     </div>
                   </div>
 
                   {/* Kolom 2 (Tengah): Detail Potongan & Pajak */}
-                  <div className="col-span-3 space-y-0.5 text-right pr-2 border-r border-dashed border-slate-300">
+                  <div className="col-span-3 space-y-0.5 text-right pr-3 border-r border-dashed border-slate-300">
                     <div className="flex justify-between">
                       <span className="text-slate-600">Jml Item :</span>
-                      <strong>{Number(totalItemQty).toLocaleString('id-ID', { minimumFractionDigits: 2 })}</strong>
+                      <span>{Number(totalItemQty).toLocaleString('id-ID', { minimumFractionDigits: 2 })}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-600">Potongan :</span>
@@ -351,17 +350,17 @@ export default function ContinuousFormInvoice({
                     </div>
                     <div className="flex justify-between pt-0.5 border-t border-dashed border-slate-300">
                       <span className="text-slate-600">Tanggal Jt :</span>
-                      <strong>{dueDate}</strong>
+                      <span>{dueDate}</span>
                     </div>
                   </div>
 
                   {/* Kolom 3 (Kanan): Ringkasan Finansial & Total Akhir */}
-                  <div className="col-span-4 space-y-0.5 text-right">
+                  <div className="col-span-4 space-y-0.5 text-right pl-1">
                     <div className="flex justify-between">
                       <span className="text-slate-600">Sub Total :</span>
                       <span>{fmt(grandTotal)}</span>
                     </div>
-                    <div className="flex justify-between font-black" style={{ fontSize: '110%' }}>
+                    <div className="flex justify-between" style={{ fontSize: '105%' }}>
                       <span>Total Akhir :</span>
                       <span>{fmt(grandTotal)}</span>
                     </div>
@@ -373,7 +372,7 @@ export default function ContinuousFormInvoice({
                       <span className="text-slate-600">Tunai :</span>
                       <span>{isCredit ? '0,00' : fmt(grandTotal)}</span>
                     </div>
-                    <div className="flex justify-between font-bold">
+                    <div className="flex justify-between">
                       <span className="text-slate-600">Kredit :</span>
                       <span>{isCredit ? fmt(grandTotal) : '0,00'}</span>
                     </div>
