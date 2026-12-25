@@ -290,9 +290,9 @@ export default function ContinuousFormInvoice({
                   <div className="col-span-5 pr-4 flex flex-col justify-between">
                     <div>
                       {/* Catatan / Keterangan: Hanya render jika tidak kosong */}
-                      {notes && notes.trim().length > 0 && (
+                      {notes && notes.replace(/\[TOP:\d+\]\s*/g, '').trim().length > 0 && (
                         <div className="mb-1">
-                          <span>Keterangan : {notes.trim()}</span>
+                          <span>Keterangan : {notes.replace(/\[TOP:\d+\]\s*/g, '').trim()}</span>
                         </div>
                       )}
 

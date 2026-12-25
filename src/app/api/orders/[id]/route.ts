@@ -77,6 +77,13 @@ export async function PATCH(
         }
       }
 
+      const prevTopTagMatch = typeof order.admin_notes === 'string' ? order.admin_notes.match(/\[TOP:\d+\]/) : null;
+      const incomingAdminNotes = admin_notes || 'Pesanan diperbarui / disesuaikan.';
+      const preservedAdminNotes =
+        prevTopTagMatch && !incomingAdminNotes.includes('[TOP:')
+          ? `${prevTopTagMatch[0]} ${incomingAdminNotes}`
+          : incomingAdminNotes;
+
       // Update total SO dan flag edited
       await supabase
         .from('sales_orders')
@@ -84,7 +91,7 @@ export async function PATCH(
           subtotal: newGrandTotal,
           grand_total: newGrandTotal,
           is_edited_by_admin: true,
-          admin_notes: admin_notes || 'Pesanan diperbarui / disesuaikan.',
+          admin_notes: preservedAdminNotes,
           updated_at: new Date().toISOString(),
         })
         .eq('id', id);
@@ -152,8 +159,9 @@ export async function PATCH(
       const randomSuffix = Math.floor(1000 + Math.random() * 9000);
       const invoiceNo = `INV-${dateStr}-${randomSuffix}`;
 
-      // 3. Tentukan jatuh tempo berdasarkan TOP toko (0 hari, 7 hari, 14 hari)
-      const topDays = order.store.top_days || 0;
+      // 3. Tentukan jatuh tempo berdasarkan TOP pesanan (default 0 = Tunai/Cash)
+      const topMatch = typeof order.admin_notes === 'string' ? order.admin_notes.match(/\[TOP:(\d+)\]/) : null;
+      const topDays = topMatch ? Number(topMatch[1]) : 0;
       const dueDateObj = new Date();
       dueDateObj.setDate(dueDateObj.getDate() + topDays);
       const dueDate = dueDateObj.toISOString().split('T')[0];

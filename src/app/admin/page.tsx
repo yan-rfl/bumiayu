@@ -131,12 +131,14 @@ export default function AdminDashboardPage() {
     store_id: string;
     sales_id: string;
     order_date: string;
+    top_days: number;
     notes: string;
     items: TransactionItemRow[];
   }>({
     store_id: '',
     sales_id: '',
     order_date: '',
+    top_days: 0,
     notes: '',
     items: [],
   });
@@ -1000,6 +1002,7 @@ export default function AdminDashboardPage() {
       store_id: masterStoresList.length > 0 ? masterStoresList[0].id : '',
       sales_id: salesList.length > 0 ? salesList[0].id : (adminUser?.id || ''),
       order_date: today,
+      top_days: 0,
       notes: '',
       items: [],
     });
@@ -1031,6 +1034,7 @@ export default function AdminDashboardPage() {
           sales_id: newSalesOrderForm.sales_id,
           order_date: newSalesOrderForm.order_date,
           delivery_date: newSalesOrderForm.order_date,
+          top_days: newSalesOrderForm.top_days,
           items: newSalesOrderForm.items,
           notes: newSalesOrderForm.notes,
         }),
@@ -2265,7 +2269,7 @@ export default function AdminDashboardPage() {
                             </td>
                             <td className="p-3 text-center">
                               <span
-                                className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold whitespace-nowrap ${
                                   inv.payment_status === 'LUNAS'
                                     ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                                     : inv.payment_status === 'SEBAGIAN'
@@ -2273,7 +2277,7 @@ export default function AdminDashboardPage() {
                                     : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
                                 }`}
                               >
-                                {inv.payment_status}
+                                {(inv.payment_status || '').replace(/_/g, ' ')}
                               </span>
                             </td>
                             <td className="p-3 text-center">
@@ -2284,7 +2288,7 @@ export default function AdminDashboardPage() {
                                     setSelectedInvoiceForSettlement(inv);
                                     setSettlementPayAmount(remaining);
                                   }}
-                                  className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] shadow-2xs transition-colors"
+                                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] shadow-2xs transition-colors whitespace-nowrap cursor-pointer"
                                 >
                                   Catat Bayar
                                 </button>
@@ -3125,8 +3129,28 @@ export default function AdminDashboardPage() {
                   />
                 </div>
 
+                {/* Metode Pembayaran (Default Tunai / Cash) */}
+                <div className="md:col-span-4">
+                  <label className="text-xs font-bold block mb-1 text-slate-800 dark:text-slate-200">
+                    Metode Pembayaran <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <select
+                      value={newSalesOrderForm.top_days}
+                      onChange={(e) => setNewSalesOrderForm({ ...newSalesOrderForm, top_days: Number(e.target.value) })}
+                      className="w-full appearance-none pl-3 pr-8 py-2 text-xs font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+                    >
+                      <option value={0}>Tunai / Cash (0 Hari)</option>
+                      <option value={7}>Kredit / TOP 7 Hari</option>
+                      <option value={14}>Kredit / TOP 14 Hari</option>
+                      <option value={30}>Kredit / TOP 30 Hari</option>
+                    </select>
+                    <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </div>
+
                 {/* Catatan Tambahan Penjualan */}
-                <div className="md:col-span-12">
+                <div className="md:col-span-8">
                   <label className="text-xs font-bold block mb-1 text-slate-800 dark:text-slate-200">
                     Catatan Pesanan (Opsional)
                   </label>
@@ -3349,8 +3373,12 @@ export default function AdminDashboardPage() {
                     storePhone={orderItem.store?.phone_wa}
                     salesName={orderItem.sales?.full_name || 'Admin'}
                     orderDate={orderItem.order_date}
-                    dueDate={orderItem.store?.top_days > 0 ? `${orderItem.store.top_days} Hari (TOP)` : 'Tunai'}
-                    notes={orderItem.customer_notes || orderItem.admin_notes}
+                    dueDate={(() => {
+                      const m = typeof orderItem.admin_notes === 'string' ? orderItem.admin_notes.match(/\[TOP:(\d+)\]/) : null;
+                      const td = m ? Number(m[1]) : 0;
+                      return td > 0 ? `${td} Hari (TOP)` : 'Tunai';
+                    })()}
+                    notes={(orderItem.customer_notes || orderItem.admin_notes || '').replace(/\[TOP:\d+\]\s*/g, '')}
                     items={orderItem.items.map((it: any) => ({
                       name: it.product?.name || 'Item',
                       sku: it.product?.sku,
@@ -4033,8 +4061,12 @@ export default function AdminDashboardPage() {
               storePhone={orderItem.store?.phone_wa}
               salesName={orderItem.sales?.full_name || 'Admin'}
               orderDate={orderItem.order_date}
-              dueDate={orderItem.store?.top_days > 0 ? `${orderItem.store.top_days} Hari (TOP)` : 'Tunai'}
-              notes={orderItem.customer_notes || orderItem.admin_notes}
+              dueDate={(() => {
+                const m = typeof orderItem.admin_notes === 'string' ? orderItem.admin_notes.match(/\[TOP:(\d+)\]/) : null;
+                const td = m ? Number(m[1]) : 0;
+                return td > 0 ? `${td} Hari (TOP)` : 'Tunai';
+              })()}
+              notes={(orderItem.customer_notes || orderItem.admin_notes || '').replace(/\[TOP:\d+\]\s*/g, '')}
               items={orderItem.items.map((it: any) => ({
                 name: it.product?.name || 'Item',
                 sku: it.product?.sku,

@@ -100,6 +100,7 @@ export default function SalesPWAPage() {
   const [searchStore, setSearchStore] = useState('');
   const [searchProduct, setSearchProduct] = useState('');
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [orderTopDays, setOrderTopDays] = useState<number>(0);
   const [orderNotes, setOrderNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -461,6 +462,7 @@ export default function SalesPWAPage() {
       store_id: selectedStore.id,
       sales_id: salesUser.id,
       delivery_date: today,
+      top_days: orderTopDays,
       notes: orderNotes,
       subtotal: cartTotal,
       grand_total: cartTotal,
@@ -502,6 +504,8 @@ export default function SalesPWAPage() {
       }
 
       setCart([]);
+      setOrderTopDays(0);
+      setOrderNotes('');
       setExpandedProductIds({});
       setSelectedStore(null);
       setOrderNotes('');
@@ -1172,6 +1176,23 @@ export default function SalesPWAPage() {
                   </div>
                 ))}
               </div>
+            </div>
+
+            {/* Metode Pembayaran (Default Tunai / Cash) */}
+            <div>
+              <label className="text-xs font-bold block mb-1 text-slate-700 dark:text-slate-300">
+                Metode Pembayaran:
+              </label>
+              <select
+                value={orderTopDays}
+                onChange={(e) => setOrderTopDays(Number(e.target.value))}
+                className="w-full px-3 py-2 text-xs font-bold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+              >
+                <option value={0}>Tunai / Cash (0 Hari)</option>
+                <option value={7}>Kredit / TOP 7 Hari</option>
+                <option value={14}>Kredit / TOP 14 Hari</option>
+                <option value={30}>Kredit / TOP 30 Hari</option>
+              </select>
             </div>
 
             {/* Input Catatan Pesanan */}

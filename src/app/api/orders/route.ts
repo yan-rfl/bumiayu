@@ -52,6 +52,7 @@ export async function POST(req: NextRequest) {
       delivery_date,
       items, // array of { product_id, product_unit_id, unit_name, quantity, conversion_qty, unit_price, total_price }
       notes,
+      top_days,
     } = body;
 
     if (!store_id || !sales_id || !items || items.length === 0) {
@@ -127,6 +128,10 @@ export async function POST(req: NextRequest) {
     const randomSuffix = Math.floor(1000 + Math.random() * 9000);
     const orderNo = `SO-${dateStr}-${randomSuffix}`;
 
+    const orderTopDays = Math.max(0, Number(top_days ?? 0) || 0);
+    const cleanNotes = (notes || '').trim();
+    const encodedAdminNotes = `[TOP:${orderTopDays}]${cleanNotes ? ' ' + cleanNotes : ''}`;
+
     // 5. Insert Sales Order
     const { data: order, error: orderErr } = await supabase
       .from('sales_orders')
@@ -140,7 +145,7 @@ export async function POST(req: NextRequest) {
         hold_reason: holdReason,
         subtotal: grandTotal,
         grand_total: grandTotal,
-        admin_notes: notes || null,
+        admin_notes: encodedAdminNotes,
       })
       .select()
       .single();
