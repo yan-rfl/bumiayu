@@ -94,12 +94,38 @@ export async function POST(req: NextRequest) {
         total_price: Number(it.total_price) || 0,
       });
 
-      // Update Harga Pokok (purchase_price) di product_units sesuai harga faktur pembelian terbaru (seperti di iPos 5)
-      if (it.product_unit_id && Number(it.unit_price) > 0) {
-        await supabase
+      // Update Harga Pokok (purchase_price) untuk tiap satuan produk:
+      // Ambil nilai tertinggi MAX(Harga Pokok lama, Harga Beli baru proporsional)
+      const effectiveUnitPrice =
+        Number(it.total_price) > 0 && qty > 0
+          ? Number(it.total_price) / qty
+          : Number(it.unit_price) || 0;
+
+      if (it.product_id && effectiveUnitPrice > 0) {
+        const newBaseUnitCost = effectiveUnitPrice / convQty;
+        const { data: allUnits } = await supabase
           .from('product_units')
-          .update({ purchase_price: Number(it.unit_price) })
-          .eq('id', it.product_unit_id);
+          .select('id, conversion_qty, purchase_price')
+          .eq('product_id', it.product_id);
+
+        if (allUnits && allUnits.length > 0) {
+          await Promise.all(
+            allUnits.map((u: any) => {
+              const unitConv = Number(u.conversion_qty) || 1;
+              const oldCost = Number(u.purchase_price) || 0;
+              const proportionalNewCost = Math.round(newBaseUnitCost * unitConv * 100) / 100;
+              const maxCost = Math.max(oldCost, proportionalNewCost);
+
+              if (maxCost > oldCost) {
+                return supabase
+                  .from('product_units')
+                  .update({ purchase_price: maxCost })
+                  .eq('id', u.id);
+              }
+              return Promise.resolve();
+            })
+          );
+        }
       }
 
       // Update stok gudang (TAMBAH STOK FISIK)
