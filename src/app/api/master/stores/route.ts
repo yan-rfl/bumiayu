@@ -16,6 +16,7 @@ export async function GET() {
     const formattedStores = (stores || []).map((s: any) => ({
       ...s,
       store_type: s.store_type || (s.code?.startsWith('SUP-') ? 'SUPPLIER' : 'CUSTOMER'),
+      default_sales_id: s.default_sales_id || s.created_by || null,
     }));
 
     return NextResponse.json({ stores: formattedStores });
@@ -28,7 +29,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { name, owner_name, phone_wa, address, zone_code, top_days, created_by, store_type } = body;
+    const { name, owner_name, phone_wa, address, zone_code, top_days, created_by, store_type, default_sales_id } = body;
 
     const normalizedType: 'CUSTOMER' | 'SUPPLIER' =
       store_type === 'SUPPLIER' ? 'SUPPLIER' : 'CUSTOMER';
@@ -60,7 +61,7 @@ export async function POST(req: NextRequest) {
         credit_limit: 0,
         current_debt: 0,
         is_locked: false,
-        created_by: created_by || null,
+        created_by: default_sales_id || created_by || null,
       })
       .select()
       .single();
@@ -84,7 +85,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       message: `${normalizedType === 'SUPPLIER' ? 'Supplier' : 'Toko'} ${name} (${randomCode}) berhasil didaftarkan.`,
-      store: { ...newStore, store_type: normalizedType },
+      store: { ...newStore, store_type: normalizedType, default_sales_id: newStore.created_by || null },
     });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Internal Server Error';

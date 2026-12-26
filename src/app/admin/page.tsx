@@ -1013,11 +1013,23 @@ export default function AdminDashboardPage() {
   };
 
   // Modal Faktur Penjualan Baru Handlers (Poin 2 Permintaan User)
+  const getDefaultSalesForStore = (store: any) => {
+    const candidate = store?.default_sales_id || store?.created_by;
+    if (
+      candidate &&
+      (salesList.some((s) => s.id === candidate) || adminUser?.id === candidate)
+    ) {
+      return candidate;
+    }
+    return salesList.length > 0 ? salesList[0].id : (adminUser?.id || '');
+  };
+
   const openAddSalesOrderModal = () => {
     const today = new Date().toISOString().split('T')[0];
+    const firstStore = customerStoresList.length > 0 ? customerStoresList[0] : null;
     setNewSalesOrderForm({
-      store_id: customerStoresList.length > 0 ? customerStoresList[0].id : '',
-      sales_id: salesList.length > 0 ? salesList[0].id : (adminUser?.id || ''),
+      store_id: firstStore ? firstStore.id : '',
+      sales_id: getDefaultSalesForStore(firstStore),
       order_date: today,
       top_days: 0,
       notes: '',
@@ -3118,7 +3130,15 @@ export default function AdminDashboardPage() {
                   <SearchableStoreSelect
                     stores={customerStoresList}
                     value={newSalesOrderForm.store_id}
-                    onChange={(id) => setNewSalesOrderForm({ ...newSalesOrderForm, store_id: id })}
+                    onChange={(id) => {
+                      const chosenStore = customerStoresList.find((s) => s.id === id);
+                      const autoSales = chosenStore ? getDefaultSalesForStore(chosenStore) : newSalesOrderForm.sales_id;
+                      setNewSalesOrderForm({
+                        ...newSalesOrderForm,
+                        store_id: id,
+                        sales_id: autoSales,
+                      });
+                    }}
                     onAddNewStore={() => {
                       setNewStoreForm((prev) => ({
                         ...prev,
