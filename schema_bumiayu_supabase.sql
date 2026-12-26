@@ -37,7 +37,8 @@ CREATE TABLE profiles (
 -- ====================================================================
 CREATE TABLE stores (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    code VARCHAR(30) UNIQUE NOT NULL, -- Contoh: TK-001
+    code VARCHAR(30) UNIQUE NOT NULL, -- Contoh: TK-001 (Pelanggan) / SUP-001 (Supplier)
+    store_type VARCHAR(20) NOT NULL DEFAULT 'CUSTOMER', -- 'CUSTOMER' | 'SUPPLIER'
     name VARCHAR(120) NOT NULL,
     owner_name VARCHAR(100),
     phone_wa VARCHAR(25) NOT NULL,

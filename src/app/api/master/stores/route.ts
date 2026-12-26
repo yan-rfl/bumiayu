@@ -13,7 +13,12 @@ export async function GET() {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
-    return NextResponse.json({ stores: stores || [] });
+    const formattedStores = (stores || []).map((s: any) => ({
+      ...s,
+      store_type: s.store_type || (s.code?.startsWith('SUP-') ? 'SUPPLIER' : 'CUSTOMER'),
+    }));
+
+    return NextResponse.json({ stores: formattedStores });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Internal Server Error';
     return NextResponse.json({ error: msg }, { status: 500 });
@@ -23,19 +28,24 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { name, owner_name, phone_wa, address, zone_code, top_days, created_by } = body;
+    const { name, owner_name, phone_wa, address, zone_code, top_days, created_by, store_type } = body;
 
-    if (!name || !address || !zone_code) {
+    const normalizedType: 'CUSTOMER' | 'SUPPLIER' =
+      store_type === 'SUPPLIER' ? 'SUPPLIER' : 'CUSTOMER';
+    const finalZone = (zone_code || '').trim().toUpperCase() || (normalizedType === 'SUPPLIER' ? 'SUPPLIER' : '');
+
+    if (!name || !address || !finalZone) {
       return NextResponse.json(
-        { error: 'Nama toko, alamat, dan wilayah/zona wajib diisi.' },
+        { error: 'Nama mitra, alamat, dan wilayah/zona wajib diisi.' },
         { status: 400 }
       );
     }
 
     const supabase = createAdminClient();
 
-    // Generate kode toko acak unik cth: TK-1048
-    const randomCode = `TK-${Math.floor(1000 + Math.random() * 9000)}`;
+    // Generate kode unik: SUP-XXXX untuk Supplier, TK-XXXX untuk Pelanggan
+    const prefix = normalizedType === 'SUPPLIER' ? 'SUP' : 'TK';
+    const randomCode = `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
 
     const { data: newStore, error } = await supabase
       .from('stores')
@@ -45,7 +55,7 @@ export async function POST(req: NextRequest) {
         owner_name: owner_name?.trim() || null,
         phone_wa: phone_wa?.trim() || '08',
         address: address.trim(),
-        zone_code: zone_code.trim().toUpperCase(),
+        zone_code: finalZone,
         top_days: Number(top_days || 0),
         credit_limit: 0,
         current_debt: 0,
@@ -66,15 +76,15 @@ export async function POST(req: NextRequest) {
         action_type: 'CREATE',
         module: 'MASTER_DATA',
         record_id: randomCode,
-        new_value: { name, address, zone_code },
-        notes: `Pendaftaran toko baru ${name} (${randomCode}) di wilayah ${zone_code}`,
+        new_value: { name, address, zone_code: finalZone, store_type: normalizedType },
+        notes: `Pendaftaran ${normalizedType === 'SUPPLIER' ? 'supplier' : 'toko pelanggan'} baru ${name} (${randomCode})`,
       });
     }
 
     return NextResponse.json({
       success: true,
-      message: `Toko ${name} (${randomCode}) berhasil didaftarkan.`,
-      store: newStore,
+      message: `${normalizedType === 'SUPPLIER' ? 'Supplier' : 'Toko'} ${name} (${randomCode}) berhasil didaftarkan.`,
+      store: { ...newStore, store_type: normalizedType },
     });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Internal Server Error';

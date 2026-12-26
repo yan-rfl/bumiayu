@@ -294,9 +294,10 @@ export default function AdminDashboardPage() {
   ]);
   const [savingNewProduct, setSavingNewProduct] = useState(false);
 
-  // Modal Daftarkan Toko Baru (Admin)
+  // Modal Daftarkan Toko / Supplier Baru (Admin)
   const [isAddStoreModalOpen, setIsAddStoreModalOpen] = useState(false);
   const [newStoreForm, setNewStoreForm] = useState({
+    store_type: 'CUSTOMER' as 'CUSTOMER' | 'SUPPLIER',
     name: '',
     owner_name: '',
     phone_wa: '',
@@ -305,6 +306,22 @@ export default function AdminDashboardPage() {
     top_days: 0,
   });
   const [savingNewStore, setSavingNewStore] = useState(false);
+
+  const customerStoresList = useMemo(
+    () =>
+      masterStoresList.filter(
+        (s) => (s.store_type || (s.code?.startsWith('SUP-') ? 'SUPPLIER' : 'CUSTOMER')) === 'CUSTOMER'
+      ),
+    [masterStoresList]
+  );
+
+  const supplierStoresList = useMemo(
+    () =>
+      masterStoresList.filter(
+        (s) => (s.store_type || (s.code?.startsWith('SUP-') ? 'SUPPLIER' : 'CUSTOMER')) === 'SUPPLIER'
+      ),
+    [masterStoresList]
+  );
 
   // Zona Wilayah Terpadu untuk Dropdown Tambah Toko
   const allDistinctZones = useMemo(() => {
@@ -923,7 +940,7 @@ export default function AdminDashboardPage() {
   const openAddPurchaseModal = () => {
     const today = new Date().toISOString().split('T')[0];
     setPurchaseForm({
-      store_id: masterStoresList.length > 0 ? masterStoresList[0].id : '',
+      store_id: supplierStoresList.length > 0 ? supplierStoresList[0].id : '',
       purchase_date: today,
       notes: '',
       items: [],
@@ -999,7 +1016,7 @@ export default function AdminDashboardPage() {
   const openAddSalesOrderModal = () => {
     const today = new Date().toISOString().split('T')[0];
     setNewSalesOrderForm({
-      store_id: masterStoresList.length > 0 ? masterStoresList[0].id : '',
+      store_id: customerStoresList.length > 0 ? customerStoresList[0].id : '',
       sales_id: salesList.length > 0 ? salesList[0].id : (adminUser?.id || ''),
       order_date: today,
       top_days: 0,
@@ -1219,11 +1236,13 @@ export default function AdminDashboardPage() {
     }
   };
 
-  // Simpan Tambah Toko Baru dari Admin
+  // Simpan Tambah Toko / Supplier Baru dari Admin
   const handleSaveNewStore = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newStoreForm.name.trim() || !newStoreForm.address.trim() || !newStoreForm.zone_code.trim()) {
-      showToast('Nama toko, alamat, dan zona wilayah wajib diisi.', 'error');
+    const isSupplier = newStoreForm.store_type === 'SUPPLIER';
+    const finalZone = newStoreForm.zone_code.trim().toUpperCase() || (isSupplier ? 'SUPPLIER' : '');
+    if (!newStoreForm.name.trim() || !newStoreForm.address.trim() || !finalZone) {
+      showToast('Nama mitra, alamat, dan zona wilayah wajib diisi.', 'error');
       return;
     }
     setSavingNewStore(true);
@@ -1232,25 +1251,34 @@ export default function AdminDashboardPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          store_type: newStoreForm.store_type,
           name: newStoreForm.name.trim(),
           owner_name: newStoreForm.owner_name.trim(),
           phone_wa: newStoreForm.phone_wa.trim(),
           address: newStoreForm.address.trim(),
-          zone_code: newStoreForm.zone_code.trim().toUpperCase(),
+          zone_code: finalZone,
           top_days: Number(newStoreForm.top_days) || 0,
           created_by: adminUser?.id,
         }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Gagal mendaftarkan toko baru');
+      if (!res.ok) throw new Error(json.error || 'Gagal mendaftarkan data baru');
 
-      showToast(`Toko ${newStoreForm.name} berhasil didaftarkan!`, 'success');
+      showToast(
+        `${isSupplier ? 'Supplier' : 'Toko'} ${newStoreForm.name} berhasil didaftarkan!`,
+        'success'
+      );
       await loadStores();
       if (json.store?.id) {
-        setNewSalesOrderForm((prev) => ({ ...prev, store_id: json.store.id }));
+        if (isSupplier) {
+          setPurchaseForm((prev) => ({ ...prev, store_id: json.store.id }));
+        } else {
+          setNewSalesOrderForm((prev) => ({ ...prev, store_id: json.store.id }));
+        }
       }
       setIsAddStoreModalOpen(false);
       setNewStoreForm({
+        store_type: 'CUSTOMER',
         name: '',
         owner_name: '',
         phone_wa: '',
@@ -1259,7 +1287,7 @@ export default function AdminDashboardPage() {
         top_days: 0,
       });
     } catch (err: any) {
-      showToast(err.message || 'Gagal mendaftarkan toko baru', 'error');
+      showToast(err.message || 'Gagal mendaftarkan data baru', 'error');
     } finally {
       setSavingNewStore(false);
     }
@@ -2983,15 +3011,22 @@ export default function AdminDashboardPage() {
             <form onSubmit={handleSavePurchase} className="space-y-4">
               {/* Header Form Pembelian */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 p-4 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200/80 dark:border-slate-800">
-                {/* 1.a: Searchable Dropdown Toko Asal Pembelian */}
+                {/* 1.a: Searchable Dropdown Supplier (Hanya SUPPLIER) */}
                 <div className="md:col-span-5">
                   <SearchableStoreSelect
-                    stores={masterStoresList}
+                    stores={supplierStoresList}
                     value={purchaseForm.store_id}
                     onChange={(id) => setPurchaseForm({ ...purchaseForm, store_id: id })}
-                    onAddNewStore={() => setIsAddStoreModalOpen(true)}
-                    label="Toko Asal Pembelian / Supplier"
-                    placeholder="Ketik cari toko/supplier..."
+                    onAddNewStore={() => {
+                      setNewStoreForm((prev) => ({
+                        ...prev,
+                        store_type: 'SUPPLIER',
+                        zone_code: prev.zone_code || 'SUPPLIER',
+                      }));
+                      setIsAddStoreModalOpen(true);
+                    }}
+                    label="Supplier / Pemasok"
+                    placeholder="Ketik cari nama supplier..."
                     required
                   />
                 </div>
@@ -3078,13 +3113,20 @@ export default function AdminDashboardPage() {
             <form onSubmit={handleSaveSalesOrder} className="space-y-4">
               {/* Header Form Penjualan: Toko, Sales, Tanggal, Catatan */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 p-4 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200/80 dark:border-slate-800">
-                {/* Searchable Dropdown Toko Pelanggan */}
+                {/* Searchable Dropdown Toko Pelanggan (Hanya CUSTOMER) */}
                 <div className="md:col-span-5">
                   <SearchableStoreSelect
-                    stores={masterStoresList}
+                    stores={customerStoresList}
                     value={newSalesOrderForm.store_id}
                     onChange={(id) => setNewSalesOrderForm({ ...newSalesOrderForm, store_id: id })}
-                    onAddNewStore={() => setIsAddStoreModalOpen(true)}
+                    onAddNewStore={() => {
+                      setNewStoreForm((prev) => ({
+                        ...prev,
+                        store_type: 'CUSTOMER',
+                        zone_code: prev.zone_code === 'SUPPLIER' ? '' : prev.zone_code,
+                      }));
+                      setIsAddStoreModalOpen(true);
+                    }}
                     label="Toko Pelanggan"
                     placeholder="Ketik cari nama toko, kode, atau rute..."
                     showCreditDetails={true}
@@ -3207,7 +3249,9 @@ export default function AdminDashboardPage() {
                 </div>
                 <div>
                   <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
-                    Pendaftaran Toko Pelanggan Baru
+                    {newStoreForm.store_type === 'SUPPLIER'
+                      ? 'Pendaftaran Supplier Baru'
+                      : 'Pendaftaran Toko Pelanggan Baru'}
                   </h3>
                 </div>
               </div>
@@ -3221,6 +3265,49 @@ export default function AdminDashboardPage() {
             </div>
 
             <form onSubmit={handleSaveNewStore} className="space-y-3.5">
+              {/* Pilihan Tipe Mitra: Pelanggan vs Supplier */}
+              <div>
+                <label className="text-xs font-bold block mb-1 text-slate-800 dark:text-slate-200">
+                  Tipe Mitra <span className="text-rose-500">*</span>
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setNewStoreForm({
+                        ...newStoreForm,
+                        store_type: 'CUSTOMER',
+                        zone_code: newStoreForm.zone_code === 'SUPPLIER' ? '' : newStoreForm.zone_code,
+                      })
+                    }
+                    className={`py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                      newStoreForm.store_type === 'CUSTOMER'
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                        : 'bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                    }`}
+                  >
+                    Pelanggan (Toko)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setNewStoreForm({
+                        ...newStoreForm,
+                        store_type: 'SUPPLIER',
+                        zone_code: newStoreForm.zone_code || 'SUPPLIER',
+                      })
+                    }
+                    className={`py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                      newStoreForm.store_type === 'SUPPLIER'
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                        : 'bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                    }`}
+                  >
+                    Supplier (Pemasok)
+                  </button>
+                </div>
+              </div>
+
               <div>
                 <label className="text-xs font-bold block mb-1 text-slate-800 dark:text-slate-200">
                   Nama Toko Pelanggan <span className="text-rose-500">*</span>

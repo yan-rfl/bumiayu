@@ -635,11 +635,14 @@ export default function SalesPWAPage() {
     router.replace('/');
   };
 
-  // Filter Toko & Rute
+  // Filter Toko & Rute (Hanya Pelanggan, bukan Supplier)
+  const customerStores = stores.filter(
+    (s) => !s.code?.startsWith('SUP-') && (s as { store_type?: string }).store_type !== 'SUPPLIER'
+  );
   const todayRouteZones: string[] = todayRoute?.zone_codes || [];
-  const storesInTodayRoute = stores.filter((s) => todayRouteZones.includes(s.zone_code));
+  const storesInTodayRoute = customerStores.filter((s) => todayRouteZones.includes(s.zone_code));
 
-  const filteredStores = stores.filter((store) => {
+  const filteredStores = customerStores.filter((store) => {
     const matchSearch =
       store.name.toLowerCase().includes(searchStore.toLowerCase()) ||
       store.code.toLowerCase().includes(searchStore.toLowerCase()) ||
