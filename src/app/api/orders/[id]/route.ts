@@ -31,6 +31,14 @@ export async function PATCH(
         return NextResponse.json({ error: 'Daftar item tidak valid.' }, { status: 400 });
       }
 
+      // 0. Hitung base qty lama per produk (untuk penyesuaian stok jika order sudah APPROVED / retur)
+      const oldBaseByProduct: Record<string, number> = {};
+      for (const oldIt of order.items || []) {
+        const pid = oldIt.product_id;
+        const baseQty = Number(oldIt.quantity || 0) * Number(oldIt.conversion_qty || 1);
+        oldBaseByProduct[pid] = (oldBaseByProduct[pid] || 0) + baseQty;
+      }
+
       // 1. Dapatkan ID item yang dikirim
       const incomingItemIds = items.map((it: any) => it.id).filter(Boolean);
 
@@ -96,15 +104,81 @@ export async function PATCH(
         })
         .eq('id', id);
 
-      // Sinkronkan juga ke sales_invoices jika faktur sudah terbit
-      await supabase
-        .from('sales_invoices')
-        .update({
-          total_amount: newGrandTotal,
-          remaining_balance: newGrandTotal,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('sales_order_id', id);
+      // Sinkronkan juga ke sales_invoices, stok gudang, dan piutang toko jika order sudah APPROVED (retur / penyesuaian)
+      if (order.status === 'APPROVED') {
+        const newBaseByProduct: Record<string, number> = {};
+        for (const it of items) {
+          const pid = it.product_id;
+          const baseQty = Number(it.quantity || 0) * Number(it.conversion_qty || 1);
+          newBaseByProduct[pid] = (newBaseByProduct[pid] || 0) + baseQty;
+        }
+
+        const affectedProductIds = Array.from(
+          new Set([...Object.keys(oldBaseByProduct), ...Object.keys(newBaseByProduct)])
+        );
+
+        await Promise.all(
+          affectedProductIds.map(async (pid) => {
+            const diff = (oldBaseByProduct[pid] || 0) - (newBaseByProduct[pid] || 0);
+            if (diff === 0) return;
+            const { data: st } = await supabase
+              .from('inventory_stocks')
+              .select('stock_base_unit')
+              .eq('product_id', pid)
+              .maybeSingle();
+            const curStock = st ? Number(st.stock_base_unit) : 0;
+            await supabase.from('inventory_stocks').upsert({
+              product_id: pid,
+              stock_base_unit: curStock + diff,
+              updated_at: new Date().toISOString(),
+            });
+          })
+        );
+
+        const { data: existingInv } = await supabase
+          .from('sales_invoices')
+          .select('id, paid_amount')
+          .eq('sales_order_id', id)
+          .maybeSingle();
+
+        if (existingInv) {
+          const paidAmt = Number(existingInv.paid_amount || 0);
+          const newRemaining = Math.max(0, newGrandTotal - paidAmt);
+          const newPayStatus =
+            newRemaining <= 0 ? 'LUNAS' : paidAmt > 0 ? 'SEBAGIAN' : 'BELUM_LUNAS';
+
+          await supabase
+            .from('sales_invoices')
+            .update({
+              total_amount: newGrandTotal,
+              remaining_balance: newRemaining,
+              payment_status: newPayStatus,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', existingInv.id);
+        }
+
+        const topDaysMatch = prevTopTagMatch ? Number(prevTopTagMatch[0].match(/\d+/)?.[0] || 0) : 0;
+        if (topDaysMatch > 0 && order.store) {
+          const grandDelta = newGrandTotal - Number(order.grand_total || 0);
+          if (grandDelta !== 0) {
+            const updatedDebt = Math.max(0, Number(order.store.current_debt || 0) + grandDelta);
+            await supabase
+              .from('stores')
+              .update({ current_debt: updatedDebt })
+              .eq('id', order.store_id);
+          }
+        }
+      } else {
+        await supabase
+          .from('sales_invoices')
+          .update({
+            total_amount: newGrandTotal,
+            remaining_balance: newGrandTotal,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('sales_order_id', id);
+      }
 
       // Audit trail
       if (admin_id) {

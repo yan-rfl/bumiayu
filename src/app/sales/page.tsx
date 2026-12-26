@@ -33,6 +33,7 @@ import {
 import { createClient } from '@/lib/supabase/client';
 import { offlineDB } from '@/lib/db/offline';
 import { ToastContainer, CustomModalDialog, ToastItem, ModalDialogConfig } from '@/components/UIFeedback';
+import { formatMultiUnitStock } from '@/lib/formatStock';
 
 interface StoreItem {
   id: string;
@@ -960,7 +961,7 @@ export default function SalesPWAPage() {
                               {prod.sku}
                             </span>
                             <span className="text-xs text-slate-400 font-semibold">
-                              Stok H-1: {prod.snapshot_stock_h1} PCS
+                              Stok H-1: {formatMultiUnitStock(prod.snapshot_stock_h1, prod.units, prod.base_unit)}
                             </span>
                           </div>
                         </div>

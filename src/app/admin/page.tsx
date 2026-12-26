@@ -1025,8 +1025,10 @@ export default function AdminDashboardPage() {
     setEditingOrder(order);
     setEditItems(
       (order.items || []).map((it: any) => {
-        const gross = Number(it.quantity || 1) * Number(it.unit_price || 0);
-        const subtotal = Number(it.total_price || gross);
+        const qty = Number(it.quantity ?? 0);
+        const price = Number(it.unit_price ?? 0);
+        const gross = qty * price;
+        const subtotal = Number(it.total_price ?? gross);
         const discountPct = gross > 0 && subtotal < gross
           ? Math.round((1 - (subtotal / gross)) * 100 * 10) / 10
           : 0;
@@ -3122,18 +3124,23 @@ export default function AdminDashboardPage() {
               <div>
                 <span className="text-[11px] text-slate-400 block font-semibold">Status Pembayaran / TOP:</span>
                 <span className="font-bold text-slate-900 dark:text-slate-100">
-                  TOP {editingOrder.store?.top_days ? `${editingOrder.store.top_days} Hari` : 'Tunai'}
+                  {(() => {
+                    const m = typeof editingOrder.admin_notes === 'string' ? editingOrder.admin_notes.match(/\[TOP:(\d+)\]/) : null;
+                    const td = m ? Number(m[1]) : 0;
+                    return td > 0 ? `TOP ${td} Hari` : 'Tunai / Cash';
+                  })()}
                 </span>
               </div>
             </div>
 
-            {/* Body Table Rincian Produk (Sesuai Poin 1.b & 1.e) */}
+            {/* Body Table Rincian Produk (Mendukung qty=0 untuk Retur) */}
             <TransactionItemsTable
               items={editItems}
               inventoryProducts={inventoryList}
               type="SALE"
               onChange={(updated) => setEditItems(updated)}
               disabled={savingEdit}
+              allowZeroQty={true}
             />
 
             <div>

@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Plus, Trash2, Search, ChevronDown, Package, Check } from 'lucide-react';
+import { formatMultiUnitStock } from '@/lib/formatStock';
 
 export interface TransactionItemRow {
   id?: string; // id item jika dalam mode edit pesanan lama
@@ -23,6 +24,7 @@ interface TransactionItemsTableProps {
   type: 'PURCHASE' | 'SALE';
   onChange: (items: TransactionItemRow[]) => void;
   disabled?: boolean;
+  allowZeroQty?: boolean;
 }
 
 export default function TransactionItemsTable({
@@ -31,6 +33,7 @@ export default function TransactionItemsTable({
   type,
   onChange,
   disabled = false,
+  allowZeroQty = false,
 }: TransactionItemsTableProps) {
   // Quick Search state untuk menambah baris produk
   const [searchQuery, setSearchQuery] = useState('');
@@ -170,9 +173,11 @@ export default function TransactionItemsTable({
     onChange(updated);
   };
 
-  // Ubah Quantity
+  // Ubah Quantity (izinkan 0 saat mode edit/retur)
   const handleChangeQty = (index: number, newQty: number) => {
-    const q = Math.max(1, newQty || 1);
+    const minQty = allowZeroQty ? 0 : 1;
+    const parsed = Number.isNaN(newQty) ? minQty : newQty;
+    const q = Math.max(minQty, parsed);
     const updated = [...items];
     const currentDisc = updated[index].discount_percent || 0;
     updated[index] = {
@@ -273,7 +278,7 @@ export default function TransactionItemsTable({
                         <div className="flex items-center gap-2 text-[10px] text-slate-400 font-mono">
                           <span className="font-bold text-emerald-600 dark:text-emerald-400">{prod.sku}</span>
                           <span>•</span>
-                          <span>Stok: {prod.stock_base_unit || 0} PCS</span>
+                          <span>Stok: {formatMultiUnitStock(prod.stock_base_unit || 0, prod.units, prod.base_unit)}</span>
                         </div>
                       </div>
                     </div>
@@ -377,7 +382,7 @@ export default function TransactionItemsTable({
                         <div className="flex items-center justify-center gap-1.5">
                           <input
                             type="number"
-                            min="1"
+                            min={allowZeroQty ? 0 : 1}
                             value={row.quantity}
                             onChange={(e) => handleChangeQty(idx, Number(e.target.value))}
                             disabled={disabled}
