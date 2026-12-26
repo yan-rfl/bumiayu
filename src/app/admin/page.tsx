@@ -224,6 +224,10 @@ export default function AdminDashboardPage() {
   // Inventory & Audit State
   const [inventoryList, setInventoryList] = useState<any[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [loadingAudit, setLoadingAudit] = useState(false);
+  const [searchAudit, setSearchAudit] = useState('');
+  const [auditModuleFilter, setAuditModuleFilter] = useState('ALL');
+  const [auditActionFilter, setAuditActionFilter] = useState('ALL');
   const [refreshingSnapshot, setRefreshingSnapshot] = useState(false);
   const [exportingStockCardExcel, setExportingStockCardExcel] = useState(false);
 
@@ -576,24 +580,57 @@ export default function AdminDashboardPage() {
     }
   };
 
-  // Load Inventory & Audit Trails
+  // Load Audit Trails via /api/audit
+  const loadAuditLogs = async () => {
+    setLoadingAudit(true);
+    try {
+      const res = await fetch('/api/audit?limit=200');
+      const json = await res.json();
+      if (json.logs) setAuditLogs(json.logs);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoadingAudit(false);
+    }
+  };
+
+  // Load Inventory & Audit Trails (paralel)
   const loadInventoryAndAudit = async () => {
     try {
-      const res = await fetch('/api/master/products');
-      const json = await res.json();
-      if (json.products) setInventoryList(json.products);
-
-      const supabase = createClient();
-      const { data: logs } = await supabase
-        .from('audit_trails')
-        .select('*')
-        .order('timestamp', { ascending: false })
-        .limit(20);
-      if (logs) setAuditLogs(logs);
+      const [prodRes, auditRes] = await Promise.all([
+        fetch('/api/master/products'),
+        fetch('/api/audit?limit=200'),
+      ]);
+      const [prodJson, auditJson] = await Promise.all([prodRes.json(), auditRes.json()]);
+      if (prodJson.products) setInventoryList(prodJson.products);
+      if (auditJson.logs) setAuditLogs(auditJson.logs);
     } catch (e) {
       console.error(e);
     }
   };
+
+  const filteredAuditLogs = useMemo(() => {
+    return auditLogs.filter((log) => {
+      if (auditModuleFilter !== 'ALL' && log.module !== auditModuleFilter) return false;
+      if (auditActionFilter !== 'ALL' && log.action_type !== auditActionFilter) return false;
+      if (searchAudit.trim()) {
+        const q = searchAudit.toLowerCase().trim();
+        const hay = [
+          log.action_type,
+          log.module,
+          log.record_id,
+          log.notes,
+          log.user?.full_name,
+          log.user?.username,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [auditLogs, auditModuleFilter, auditActionFilter, searchAudit]);
 
   // Ambil Snapshot Stok H-1 Manual
   const handleRefreshSnapshot = async () => {
@@ -1557,7 +1594,10 @@ export default function AdminDashboardPage() {
             <span>Stok & Produk</span>
           </button>
           <button
-            onClick={() => setActiveTab('audit')}
+            onClick={() => {
+              setActiveTab('audit');
+              loadAuditLogs();
+            }}
             className={`pb-3 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 sm:gap-2 border-b-2 whitespace-nowrap transition-all flex-1 min-w-max px-2.5 sm:px-3 text-center ${
               activeTab === 'audit'
                 ? 'border-emerald-600 text-emerald-600'
@@ -2891,25 +2931,156 @@ export default function AdminDashboardPage() {
 
         {/* TAB 4: AUDIT TRAIL LOGS */}
         {activeTab === 'audit' && (
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden p-4 space-y-3">
-            <h3 className="font-bold text-sm">Audit Trail Log (Transparansi Sistem)</h3>
-            <p className="text-xs text-slate-500">
-              Merekam setiap aktivitas CRUD, pengeditan kuantitas pesanan, persetujuan order, dan penerbitan faktur.
-            </p>
-
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {auditLogs.map((log) => (
-                <div key={log.id} className="py-2.5 flex items-start justify-between gap-3 text-xs">
-                  <div>
-                    <span className="font-bold text-emerald-600">[{log.action_type}]</span>{' '}
-                    <span className="font-semibold">{log.module}</span> - {log.notes}
-                    <div className="text-[11px] text-slate-400 mt-0.5">Dokumen: {log.record_id}</div>
-                  </div>
-                  <div className="text-right text-[11px] text-slate-400 whitespace-nowrap">
-                    {new Date(log.timestamp).toLocaleString('id-ID')}
-                  </div>
+          <div className="space-y-4">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs p-4 sm:p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+                <div>
+                  <h3 className="font-bold text-sm flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                    Audit Trail Log (Transparansi Sistem)
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Menampilkan {filteredAuditLogs.length} dari {auditLogs.length} catatan aktivitas terbaru.
+                  </p>
                 </div>
-              ))}
+
+                <button
+                  type="button"
+                  onClick={loadAuditLogs}
+                  disabled={loadingAudit}
+                  className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 self-start sm:self-auto"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loadingAudit ? 'animate-spin' : ''}`} />
+                  Refresh Log
+                </button>
+              </div>
+
+              {/* Filter & Search Bar Audit */}
+              <div className="flex flex-col md:flex-row gap-2.5">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchAudit}
+                    onChange={(e) => setSearchAudit(e.target.value)}
+                    placeholder="Cari pelaku, nomor dokumen, modul, atau keterangan..."
+                    className="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                  {searchAudit && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchAudit('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <select
+                    value={auditModuleFilter}
+                    onChange={(e) => setAuditModuleFilter(e.target.value)}
+                    className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-semibold text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer"
+                  >
+                    <option value="ALL">Semua Modul</option>
+                    <option value="SALES_ORDER">Sales Order</option>
+                    <option value="INVOICE">Faktur</option>
+                    <option value="INVENTORY">Stok & Pembelian</option>
+                    <option value="MASTER_DATA">Master Data</option>
+                    <option value="EXPENSE">Beban Operasional</option>
+                    <option value="BEAT_ROUTE">Jadwal Rute</option>
+                    <option value="USER_MANAGEMENT">Pengguna</option>
+                  </select>
+
+                  <select
+                    value={auditActionFilter}
+                    onChange={(e) => setAuditActionFilter(e.target.value)}
+                    className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-semibold text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer"
+                  >
+                    <option value="ALL">Semua Aksi</option>
+                    <option value="CREATE">CREATE</option>
+                    <option value="UPDATE">UPDATE</option>
+                    <option value="APPROVE">APPROVE</option>
+                    <option value="SETTLEMENT">SETTLEMENT</option>
+                    <option value="REJECT">REJECT</option>
+                    <option value="DELETE">DELETE</option>
+                    <option value="STOCK_REFRESH">STOCK_REFRESH</option>
+                  </select>
+                </div>
+              </div>
+
+              {loadingAudit ? (
+                <div className="py-12 text-center text-xs text-slate-400">
+                  Memuat audit logs...
+                </div>
+              ) : filteredAuditLogs.length === 0 ? (
+                <div className="py-12 text-center text-xs text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
+                  Belum ada catatan audit log yang cocok. Aktivitas baru akan tercatat otomatis di sini.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredAuditLogs.map((log) => {
+                    const actionBadgeClass =
+                      log.action_type === 'APPROVE' || log.action_type === 'SETTLEMENT'
+                        ? 'bg-emerald-700 text-white dark:bg-emerald-600'
+                        : log.action_type === 'DELETE' || log.action_type === 'REJECT'
+                        ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200'
+                        : log.action_type === 'UPDATE'
+                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'
+                        : 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200';
+
+                    return (
+                      <div key={log.id} className="py-3 flex flex-col sm:flex-row sm:items-start justify-between gap-2 text-xs">
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${actionBadgeClass}`}>
+                              {log.action_type}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono text-[10px] font-bold">
+                              {log.module}
+                            </span>
+                            {log.record_id && (
+                              <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-[11px]">
+                                #{log.record_id}
+                              </span>
+                            )}
+                            <span className="text-[11px] text-slate-500">
+                              oleh <strong className="text-slate-800 dark:text-slate-200">{log.user?.full_name || 'Sistem'}</strong>
+                              {log.user?.username && <span className="text-slate-400"> (@{log.user.username})</span>}
+                            </span>
+                          </div>
+                          <p className="text-slate-700 dark:text-slate-300 font-medium">{log.notes}</p>
+                          {(log.old_value || log.new_value) && (
+                            <details className="text-[11px] text-slate-400">
+                              <summary className="cursor-pointer hover:text-slate-600 dark:hover:text-slate-300 select-none">
+                                Lihat detail perubahan data
+                              </summary>
+                              <div className="mt-1 p-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-[10px] space-y-1 overflow-x-auto">
+                                {log.old_value && (
+                                  <div>
+                                    <span className="text-rose-500 font-bold">Sebelum:</span>{' '}
+                                    {JSON.stringify(log.old_value)}
+                                  </div>
+                                )}
+                                {log.new_value && (
+                                  <div>
+                                    <span className="text-emerald-600 dark:text-emerald-400 font-bold">Sesudah:</span>{' '}
+                                    {JSON.stringify(log.new_value)}
+                                  </div>
+                                )}
+                              </div>
+                            </details>
+                          )}
+                        </div>
+                        <div className="text-left sm:text-right text-[11px] text-slate-400 whitespace-nowrap shrink-0">
+                          {new Date(log.timestamp).toLocaleString('id-ID')}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         )}
