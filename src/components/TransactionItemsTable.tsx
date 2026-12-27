@@ -422,6 +422,7 @@ export default function TransactionItemsTable({
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50 dark:bg-slate-950/80 border-b border-slate-200 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <th className="py-2.5 px-3 text-center w-10">No.</th>
                 <th className="py-2.5 px-3 text-center w-12">Aksi</th>
                 <th className="py-2.5 px-3 min-w-[120px]">ID Produk (SKU)</th>
                 <th className="py-2.5 px-3 min-w-[200px]">Nama Produk</th>
@@ -436,7 +437,7 @@ export default function TransactionItemsTable({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
               {items.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-xs text-slate-400 italic">
+                  <td colSpan={8} className="py-8 text-center text-xs text-slate-400 italic">
                     Belum ada baris produk. Gunakan pencarian di bawah untuk menambahkan produk ke tabel.
                   </td>
                 </tr>
@@ -452,6 +453,11 @@ export default function TransactionItemsTable({
                       key={row.id || `${row.product_id}-${idx}`}
                       className="hover:bg-slate-50/70 dark:hover:bg-slate-950/40 transition-colors"
                     >
+                      {/* Nomor Baris */}
+                      <td className="py-2 px-3 text-center align-middle font-mono font-bold text-slate-500 dark:text-slate-400">
+                        {idx + 1}
+                      </td>
+
                       {/* Tombol Hapus Baris */}
                       <td className="py-2 px-3 text-center align-middle">
                         <button
@@ -576,7 +582,7 @@ export default function TransactionItemsTable({
             {/* Footer Table (Poin 1.c: Total dari pesanan) */}
             <tfoot>
               <tr className="bg-slate-100 dark:bg-slate-950 border-t-2 border-slate-200 dark:border-slate-800 font-bold text-xs">
-                <td colSpan={3} className="py-3 px-4 text-slate-600 dark:text-slate-400">
+                <td colSpan={4} className="py-3 px-4 text-slate-600 dark:text-slate-400">
                   <div className="flex items-center gap-2">
                     <span>Total Barang: <strong className="text-slate-900 dark:text-slate-100">{items.length} Macam</strong></span>
                     <span>•</span>
