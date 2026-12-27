@@ -174,20 +174,12 @@ export default function ContinuousFormInvoice({
       offset = end;
     }
 
-    // Pastikan halaman terakhir cukup menampung footer; jika melebihi capLastWithFooter, geser sisa item ke halaman terakhir baru
+    // Pastikan halaman terakhir cukup menampung footer; jika melebihi capLastWithFooter, pindahkan 1 item terakhir ke halaman baru agar halaman sebelumnya tetap penuh & halaman akhir muat footer
     const lastPage = pages[pages.length - 1];
-    let lastUsedH = lastPage.items.reduce((sum, it) => sum + getItemHeight(it), 0);
+    const lastUsedH = lastPage.items.reduce((sum, it) => sum + getItemHeight(it), 0);
     if (lastUsedH > capLastWithFooter && lastPage.items.length > 1) {
-      let splitAt = 0;
-      let accH = 0;
-      while (splitAt < lastPage.items.length - 1) {
-        const h = getItemHeight(lastPage.items[splitAt]);
-        if (accH + h > capLastWithFooter && splitAt > 0) break;
-        accH += h;
-        splitAt++;
-      }
-      // Sisakan item awal di halaman saat ini, pindahkan sisanya ke halaman terakhir
-      const keepCount = Math.max(1, lastPage.items.length - Math.max(1, splitAt));
+      const moveCount = lastPage.items.length >= 4 ? 2 : 1;
+      const keepCount = lastPage.items.length - moveCount;
       const overflowItems = lastPage.items.slice(keepCount);
       const overflowStart = lastPage.startIdx + keepCount;
       lastPage.items = lastPage.items.slice(0, keepCount);
@@ -348,9 +340,9 @@ export default function ContinuousFormInvoice({
             {/* ================================================================= */}
             {isLastPage && (
             <div className="mt-auto pt-1.5 border-t border-black space-y-1.5 font-normal" style={{ fontSize: '95%' }}>
-                <div className="grid grid-cols-12 gap-4">
+                <div className="grid grid-cols-12 gap-3">
                   {/* Kolom 1 (Kiri): Keterangan, Tanda Tangan & Terbilang */}
-                  <div className="col-span-5 pr-4 flex flex-col justify-between">
+                  <div className="col-span-4 pr-2 flex flex-col justify-between">
                     <div>
                       {/* Catatan / Keterangan: Hanya render jika tidak kosong */}
                       {notes && notes.replace(/\[TOP:\d+\]\s*/g, '').trim().length > 0 && (
@@ -415,7 +407,7 @@ export default function ContinuousFormInvoice({
                   </div>
 
                   {/* Kolom 3 (Kanan): Ringkasan Finansial & Total Akhir */}
-                  <div className="col-span-3 space-y-0.5 text-right pl-1">
+                  <div className="col-span-4 space-y-0.5 text-right pl-2">
                     <div className="flex justify-between whitespace-nowrap gap-2">
                       <span className="text-slate-600">Sub Total :</span>
                       <span>{fmt(grandTotal)}</span>
