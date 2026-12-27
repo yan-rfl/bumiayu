@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
+import { fuzzyFilterAndSort } from '@/lib/fuzzySearch';
 import {
   Truck,
   Store as StoreIcon,
@@ -644,25 +645,25 @@ export default function SalesPWAPage() {
   const todayRouteZones: string[] = todayRoute?.zone_codes || [];
   const storesInTodayRoute = customerStores.filter((s) => todayRouteZones.includes(s.zone_code));
 
-  const filteredStores = customerStores.filter((store) => {
-    const matchSearch =
-      store.name.toLowerCase().includes(searchStore.toLowerCase()) ||
-      store.code.toLowerCase().includes(searchStore.toLowerCase()) ||
-      store.zone_code.toLowerCase().includes(searchStore.toLowerCase());
+  const routeFilteredStores =
+    storeRouteFilter === 'ROUTE' && todayRouteZones.length > 0
+      ? customerStores.filter((s) => todayRouteZones.includes(s.zone_code))
+      : customerStores;
 
-    if (storeRouteFilter === 'ROUTE' && todayRouteZones.length > 0) {
-      return matchSearch && todayRouteZones.includes(store.zone_code);
-    }
-    return matchSearch;
-  });
+  const filteredStores = fuzzyFilterAndSort(routeFilteredStores, searchStore, (store) => [
+    store.code,
+    store.name,
+    store.zone_code,
+    store.address,
+  ]);
 
-  const filteredProducts = products
-    .filter(
-      (p) =>
-        p.name.toLowerCase().includes(searchProduct.toLowerCase()) ||
-        p.sku.toLowerCase().includes(searchProduct.toLowerCase())
-    )
-    .sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { numeric: true }));
+  const sortedProducts = [...products].sort((a, b) =>
+    (a.name || '').localeCompare(b.name || '', undefined, { numeric: true })
+  );
+  const filteredProducts = fuzzyFilterAndSort(sortedProducts, searchProduct, (p) => [
+    p.sku,
+    p.name,
+  ]);
 
   // 7 Hari Terakhir untuk filter riwayat (Maksimal H-7)
   const [last7DaysOptions, setLast7DaysOptions] = useState<{ dateStr: string; label: string }[]>([]);

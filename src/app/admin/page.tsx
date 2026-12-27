@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
+import { fuzzyScore } from '@/lib/fuzzySearch';
 import {
   Truck,
   CheckCircle2,
@@ -360,17 +361,11 @@ export default function AdminDashboardPage() {
   const filteredAndSortedInventory = useMemo(() => {
     let result = [...inventoryList];
 
-    // Filter Pencarian (SKU, Nama, Kategori, atau Nama Satuan)
+    // Filter Pencarian (SKU, Nama, Kategori, atau Nama Satuan - fuzzy & urutan kata fleksibel)
     if (searchInventory.trim()) {
-      const q = searchInventory.toLowerCase().trim();
       result = result.filter((p) => {
-        const skuMatch = (p.sku || '').toLowerCase().includes(q);
-        const nameMatch = (p.name || '').toLowerCase().includes(q);
-        const catMatch = (p.category || '').toLowerCase().includes(q);
-        const unitMatch = (p.units || []).some((u: any) =>
-          (u.unit_name || '').toLowerCase().includes(q)
-        );
-        return skuMatch || nameMatch || catMatch || unitMatch;
+        const unitNames = (p.units || []).map((u: any) => u.unit_name);
+        return fuzzyScore(searchInventory, [p.sku, p.name, p.category, ...unitNames]) > 0;
       });
     }
 
@@ -615,19 +610,15 @@ export default function AdminDashboardPage() {
       if (auditModuleFilter !== 'ALL' && log.module !== auditModuleFilter) return false;
       if (auditActionFilter !== 'ALL' && log.action_type !== auditActionFilter) return false;
       if (searchAudit.trim()) {
-        const q = searchAudit.toLowerCase().trim();
-        const hay = [
+        const score = fuzzyScore(searchAudit, [
           log.action_type,
           log.module,
           log.record_id,
           log.notes,
           log.user?.full_name,
           log.user?.username,
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase();
-        if (!hay.includes(q)) return false;
+        ]);
+        if (score === 0) return false;
       }
       return true;
     });
@@ -1421,11 +1412,12 @@ export default function AdminDashboardPage() {
     if (!matchesStatus) return false;
 
     if (orderSearchQuery.trim()) {
-      const q = orderSearchQuery.toLowerCase().trim();
-      const matchNo = (o.order_no || '').toLowerCase().includes(q);
-      const matchStore = (o.store?.name || '').toLowerCase().includes(q);
-      const matchSales = (o.sales?.full_name || '').toLowerCase().includes(q);
-      if (!matchNo && !matchStore && !matchSales) return false;
+      const score = fuzzyScore(orderSearchQuery, [
+        o.order_no,
+        o.store?.name,
+        o.sales?.full_name,
+      ]);
+      if (score === 0) return false;
     }
 
     return true;

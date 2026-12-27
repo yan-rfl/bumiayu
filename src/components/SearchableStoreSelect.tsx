@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Search, ChevronDown, X, Store, Check, AlertTriangle, UserPlus } from 'lucide-react';
+import { fuzzyFilterAndSort } from '@/lib/fuzzySearch';
 
 export interface StoreOption {
   id: string;
@@ -48,17 +49,15 @@ export default function SearchableStoreSelect({
     return stores.find((s) => s.id === value) || null;
   }, [stores, value]);
 
-  // Filter daftar toko berdasarkan nama, kode, atau zona
+  // Filter daftar toko berdasarkan nama, kode, zona, atau alamat (fuzzy & urutan kata fleksibel)
   const filteredStores = useMemo(() => {
     if (!searchQuery.trim()) return stores;
-    const q = searchQuery.toLowerCase().trim();
-    return stores.filter((s) => {
-      const nameMatch = (s.name || '').toLowerCase().includes(q);
-      const codeMatch = (s.code || '').toLowerCase().includes(q);
-      const zoneMatch = (s.zone_code || '').toLowerCase().includes(q);
-      const addrMatch = (s.address || '').toLowerCase().includes(q);
-      return nameMatch || codeMatch || zoneMatch || addrMatch;
-    });
+    return fuzzyFilterAndSort(stores, searchQuery, (s) => [
+      s.code,
+      s.name,
+      s.zone_code,
+      s.address,
+    ]);
   }, [stores, searchQuery]);
 
   // Click outside listener untuk menutup dropdown

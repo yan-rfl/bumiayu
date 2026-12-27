@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Plus, Trash2, Search, ChevronDown, Package, Check } from 'lucide-react';
 import { formatMultiUnitStock } from '@/lib/formatStock';
+import { fuzzyFilterAndSort } from '@/lib/fuzzySearch';
 
 export interface TransactionItemRow {
   id?: string; // id item jika dalam mode edit pesanan lama
@@ -46,12 +47,7 @@ export default function TransactionItemsTable({
       (a.name || '').localeCompare(b.name || '', undefined, { numeric: true })
     );
     if (!searchQuery.trim()) return sorted;
-    const q = searchQuery.toLowerCase().trim();
-    return sorted.filter((p) => {
-      const matchSku = (p.sku || '').toLowerCase().includes(q);
-      const matchName = (p.name || '').toLowerCase().includes(q);
-      return matchSku || matchName;
-    });
+    return fuzzyFilterAndSort(sorted, searchQuery, (p) => [p.sku, p.name, p.category]);
   }, [inventoryProducts, searchQuery]);
 
   // Click outside listener untuk search dropdown

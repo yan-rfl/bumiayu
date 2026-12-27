@@ -94,26 +94,27 @@ export default function ContinuousFormInvoice({
   });
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('bumiayu_invoice_template');
-      if (saved) {
-        setSavedTemplate((prev) => ({ ...prev, ...JSON.parse(saved) }));
+    const loadTemplate = () => {
+      try {
+        const saved = localStorage.getItem('bumiayu_invoice_template');
+        if (saved) {
+          setSavedTemplate((prev) => ({ ...prev, ...JSON.parse(saved) }));
+        }
+      } catch (e) {
+        console.error('Failed to parse invoice template', e);
       }
-    } catch (e) {
-      console.error('Failed to parse invoice template', e);
-    }
+    };
+    loadTemplate();
+    window.addEventListener('storage', loadTemplate);
+    window.addEventListener('bumiayu_invoice_template_updated', loadTemplate);
+    return () => {
+      window.removeEventListener('storage', loadTemplate);
+      window.removeEventListener('bumiayu_invoice_template_updated', loadTemplate);
+    };
   }, []);
 
   // Gabungkan template tersimpan dengan live customTemplate jika ada
   const template = { ...savedTemplate, ...(customTemplate || {}) };
-
-  // Pecah daftar barang menjadi halaman (Paging untuk Continuous Form)
-  const itemsPerPage = Math.max(4, template.itemsPerPage || 11);
-  const totalPages = Math.max(1, Math.ceil(items.length / itemsPerPage));
-  const pages: InvoiceItem[][] = [];
-  for (let i = 0; i < totalPages; i++) {
-    pages.push(items.slice(i * itemsPerPage, (i + 1) * itemsPerPage));
-  }
 
   const totalItemQty = items.reduce((sum, it) => sum + Number(it.quantity || 0), 0);
   const isCredit = dueDate !== 'Tunai' && !dueDate.toLowerCase().includes('tunai');
@@ -124,18 +125,89 @@ export default function ContinuousFormInvoice({
   const activeFontSize = template.fontSize || '11px';
   const isA4 = template.paperSize === 'continuous_a4';
 
+  // Auto-fit dinamis berdasarkan ukuran kertas, ukuran font, panjang nama item, & ada/tidaknya footer/notes
+  const fsPx = parseInt(activeFontSize, 10) || 11;
+  const lineH = fsPx * 1.25;
+  const rowBaseH = lineH + 4; // py-0.5
+  const usableH = isA4 ? 1000 : 472; // 11in / 5.5in dikurangi padding cetak & margin keamanan
+  const fullHeaderH = 5 * lineH + 18;
+  const simpleHeaderH = lineH + 14;
+  const theadH = lineH + 10;
+
+  const cleanNotes = notes ? notes.replace(/\[TOP:\d+\]\s*/g, '').trim() : '';
+  const cleanTerms = template.termsNotes ? template.termsNotes.trim() : '';
+  const extraFooterH =
+    (cleanNotes.length > 0 ? lineH + 6 : 0) +
+    (cleanTerms.length > 0 ? cleanTerms.split('\n').length * lineH + 10 : 0);
+  const footerH = 8 * lineH + 28 + extraFooterH;
+
+  const capSingle = Math.max(rowBaseH * 3, usableH - fullHeaderH - theadH - footerH);
+  const capFirstNoFooter = Math.max(rowBaseH * 4, usableH - fullHeaderH - theadH);
+  const capMiddle = Math.max(rowBaseH * 4, usableH - simpleHeaderH - theadH);
+  const capLastWithFooter = Math.max(rowBaseH * 3, usableH - simpleHeaderH - theadH - footerH);
+
+  const getItemHeight = (it: InvoiceItem) => {
+    const wrapThreshold = fsPx <= 9 ? 46 : fsPx === 10 ? 42 : fsPx === 11 ? 38 : 34;
+    const extraLines = (it.name || '').length > wrapThreshold ? 1 : 0;
+    return rowBaseH + extraLines * lineH;
+  };
+
+  const pages: { items: InvoiceItem[]; startIdx: number }[] = [];
+  const totalItemsHeight = items.reduce((sum, it) => sum + getItemHeight(it), 0);
+
+  if (items.length === 0 || totalItemsHeight <= capSingle) {
+    pages.push({ items: [...items], startIdx: 0 });
+  } else {
+    let offset = 0;
+    while (offset < items.length) {
+      const cap = pages.length === 0 ? capFirstNoFooter : capMiddle;
+      let usedH = 0;
+      let end = offset;
+      while (end < items.length) {
+        const h = getItemHeight(items[end]);
+        if (end > offset && usedH + h > cap) break;
+        usedH += h;
+        end++;
+      }
+      pages.push({ items: items.slice(offset, end), startIdx: offset });
+      offset = end;
+    }
+
+    // Pastikan halaman terakhir cukup menampung footer; jika melebihi capLastWithFooter, geser sisa item ke halaman terakhir baru
+    const lastPage = pages[pages.length - 1];
+    let lastUsedH = lastPage.items.reduce((sum, it) => sum + getItemHeight(it), 0);
+    if (lastUsedH > capLastWithFooter && lastPage.items.length > 1) {
+      let splitAt = 0;
+      let accH = 0;
+      while (splitAt < lastPage.items.length - 1) {
+        const h = getItemHeight(lastPage.items[splitAt]);
+        if (accH + h > capLastWithFooter && splitAt > 0) break;
+        accH += h;
+        splitAt++;
+      }
+      // Sisakan item awal di halaman saat ini, pindahkan sisanya ke halaman terakhir
+      const keepCount = Math.max(1, lastPage.items.length - Math.max(1, splitAt));
+      const overflowItems = lastPage.items.slice(keepCount);
+      const overflowStart = lastPage.startIdx + keepCount;
+      lastPage.items = lastPage.items.slice(0, keepCount);
+      pages.push({ items: overflowItems, startIdx: overflowStart });
+    }
+  }
+  const totalPages = pages.length;
+
   return (
     <div className="space-y-6 print:space-y-0 font-mono">
-      {pages.map((pageItems, pageIdx) => {
+      {pages.map((page, pageIdx) => {
+        const pageItems = page.items;
         const isFirstPage = pageIdx === 0;
         const isLastPage = pageIdx === totalPages - 1;
-        const pageStartIdx = pageIdx * itemsPerPage;
+        const pageStartIdx = page.startIdx;
 
         return (
           <div
             key={pageIdx}
-            className={`w-full max-w-4xl mx-auto p-4 sm:p-6 bg-[#fafaf7] text-slate-900 border border-slate-300 shadow-xs print:shadow-none print:border-none print:max-w-none print:w-full print:bg-white print:text-black print:px-6 print:pt-8 print:pb-2 print:m-0 leading-tight flex flex-col invoice-print-force-black ${
-              isA4 ? 'min-h-[10.5in] print:min-h-[10.5in]' : 'min-h-[5.1in] print:min-h-[4.75in]'
+            className={`w-full max-w-4xl mx-auto p-4 sm:p-6 bg-[#fafaf7] text-slate-900 border border-slate-300 shadow-xs print:shadow-none print:border-none print:max-w-none print:w-full print:bg-white print:text-black print:px-6 print:pt-8 print:pb-2 print:m-0 leading-tight flex flex-col justify-between invoice-print-force-black ${
+              isA4 ? 'min-h-[10.8in] print:min-h-[10.8in]' : 'min-h-[5.15in] print:min-h-[5.05in]'
             }`}
             style={{
               fontFamily: 'Courier New, Courier, monospace',
@@ -195,23 +267,16 @@ export default function ContinuousFormInvoice({
                   <div>PPN   : Non</div>
                   {totalPages > 1 && (
                     <div className="text-slate-600 mt-1" style={{ fontSize: '90%' }}>
-                      Hal: {pageIdx + 1} / {totalPages}
+                      {pageIdx + 1}/{totalPages}
                     </div>
                   )}
                 </div>
               </div>
             ) : (
-              // Halaman Lanjutan (Foto 2): Header Minimal 1-Baris Saja
-              <div className="flex items-center justify-between pb-1 mb-1.5 border-b border-dashed border-black">
-                <div className="flex items-center gap-2">
-                  <span className="font-black uppercase">
-                    [{template.documentTitle || 'FAKTUR PENJUALAN'} - Lanjutan Hal {pageIdx + 1}]
-                  </span>
-                  <span className="text-slate-600">No: <strong>{invoiceNo}</strong></span>
-                </div>
-                <div className="text-right">
-                  <span>Pelanggan: <strong className="uppercase">{storeName}</strong></span>
-                </div>
+              // Halaman 2+: Header Simpel (Nama Pembeli & Halaman/Total Halaman)
+              <div className="flex items-center justify-between pb-1 mb-1 border-b border-black font-normal">
+                <span className="uppercase">{storeName}</span>
+                <span>{pageIdx + 1}/{totalPages}</span>
               </div>
             )}
 
@@ -231,7 +296,7 @@ export default function ContinuousFormInvoice({
                   <th className="py-1 pl-3 text-right whitespace-nowrap">Total</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-dotted divide-slate-300 font-normal">
+              <tbody className="font-normal">
                 {pageItems.map((it, itemIdx) => {
                   const globalIdx = pageStartIdx + itemIdx + 1;
                   const rawSubtotal = Number(it.quantity || 0) * Number(it.unit_price || 0);
@@ -278,14 +343,10 @@ export default function ContinuousFormInvoice({
             </div>
 
             {/* ================================================================= */}
-            {/* FOOTER FAKTUR (Tampil di Setiap Halaman seperti iPos 5)            */}
+            {/* FOOTER FAKTUR (Hanya Tampil di Halaman Terakhir)                  */}
             {/* ================================================================= */}
+            {isLastPage && (
             <div className="mt-auto pt-1.5 border-t border-black space-y-1.5 font-normal" style={{ fontSize: '95%' }}>
-              {!isLastPage && (
-                <div className="text-right text-[9px] italic text-slate-600">
-                  (Bersambung ke Halaman {pageIdx + 2}...)
-                </div>
-              )}
                 <div className="grid grid-cols-12 gap-4">
                   {/* Kolom 1 (Kiri): Keterangan, Tanda Tangan & Terbilang */}
                   <div className="col-span-5 pr-4 flex flex-col justify-between">
@@ -389,6 +450,7 @@ export default function ContinuousFormInvoice({
                   </div>
                 </div>
               </div>
+            )}
           </div>
         );
       })}

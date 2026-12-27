@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
@@ -44,7 +43,6 @@ export interface InvoiceTemplateConfig {
   termsNotes: string;
   signerLeft: string;
   signerRight: string;
-  itemsPerPage: number;
   fontSize: '9px' | '10px' | '11px' | '12px';
 }
 
@@ -59,7 +57,6 @@ export const DEFAULT_INVOICE_TEMPLATE: InvoiceTemplateConfig = {
   termsNotes: '',
   signerLeft: 'Hormat Kami',
   signerRight: 'Penerima',
-  itemsPerPage: 11,
   fontSize: '11px',
 };
 
@@ -427,6 +424,7 @@ export default function AdminSettingsPage() {
     setSavingTemplate(true);
     try {
       localStorage.setItem('bumiayu_invoice_template', JSON.stringify(templateConfig));
+      window.dispatchEvent(new Event('bumiayu_invoice_template_updated'));
       showToast('Template Faktur berhasil disimpan!', 'success');
     } catch {
       showToast('Gagal menyimpan template ke browser storage', 'error');
@@ -439,6 +437,7 @@ export default function AdminSettingsPage() {
     if (confirm('Kembalikan template faktur ke format standar default?')) {
       setTemplateConfig(DEFAULT_INVOICE_TEMPLATE);
       localStorage.setItem('bumiayu_invoice_template', JSON.stringify(DEFAULT_INVOICE_TEMPLATE));
+      window.dispatchEvent(new Event('bumiayu_invoice_template_updated'));
       showToast('Template dikembalikan ke format standar!', 'success');
     }
   };
@@ -560,14 +559,15 @@ export default function AdminSettingsPage() {
       {/* Top Header Admin - Matching Main Admin Dashboard */}
       <header className="sticky top-0 z-40 px-3 sm:px-6 py-2.5 sm:py-3.5 bg-white/95 dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 backdrop-blur-md flex items-center justify-between">
         <div className="flex items-center gap-2.5 sm:gap-3">
-          <Link
-            href="/admin"
+          <button
+            type="button"
+            onClick={() => window.location.assign('/admin')}
             className="h-8 px-2.5 sm:px-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-700 dark:text-slate-300 cursor-pointer"
             title="Kembali ke Dashboard Admin"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Kembali</span>
-          </Link>
+          </button>
 
           <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-600 flex items-center justify-center text-white font-bold shadow-md shadow-emerald-600/20 shrink-0">
             <Settings className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -693,25 +693,11 @@ export default function AdminSettingsPage() {
                       onChange={(e) => setTemplateConfig({ ...templateConfig, fontSize: e.target.value as any })}
                       className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-500 font-semibold"
                     >
-                      <option value="9px">Kecil (9px) - Sangat Padat, Muat 12–14 Baris</option>
-                      <option value="10px">Standar (10px) - Muat 11 Baris Produk (Direkomendasikan)</option>
-                      <option value="11px">Sedang (11px) - Muat 8–9 Baris</option>
-                      <option value="12px">Besar (12px) - Muat 6–7 Baris</option>
+                      <option value="9px">Kecil (9px) - Sangat Padat (Auto-Fit)</option>
+                      <option value="10px">Standar (10px) - Seimbang (Auto-Fit, Direkomendasikan)</option>
+                      <option value="11px">Sedang (11px) - Lebih Jelas (Auto-Fit)</option>
+                      <option value="12px">Besar (12px) - Mudah Dibaca (Auto-Fit)</option>
                     </select>
-                  </div>
-
-                  <div>
-                    <label className="font-bold block mb-1 text-slate-700 dark:text-slate-300">
-                      Maksimal Baris Item / Halaman
-                    </label>
-                    <input
-                      type="number"
-                      min="4"
-                      max="25"
-                      value={templateConfig.itemsPerPage || 11}
-                      onChange={(e) => setTemplateConfig({ ...templateConfig, itemsPerPage: Number(e.target.value) || 11 })}
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl font-bold focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                    />
                   </div>
 
                   <div>
