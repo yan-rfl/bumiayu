@@ -34,6 +34,7 @@ import { createClient } from '@/lib/supabase/client';
 import { offlineDB } from '@/lib/db/offline';
 import { ToastContainer, CustomModalDialog, ToastItem, ModalDialogConfig } from '@/components/UIFeedback';
 import { formatMultiUnitStock } from '@/lib/formatStock';
+import { formatDateDDMMYYYY } from '@/lib/formatDate';
 
 interface StoreItem {
   id: string;
@@ -1340,7 +1341,7 @@ export default function SalesPWAPage() {
                         {order.store?.name}
                       </div>
                       <div className="text-xs text-slate-400 mt-0.5">
-                        Tgl Order: {order.order_date || order.created_at?.slice(0, 10)}
+                        Tgl Order: {formatDateDDMMYYYY(order.order_date || order.created_at?.slice(0, 10))}
                       </div>
                     </div>
 

@@ -48,6 +48,7 @@ import {
 import { createClient } from '@/lib/supabase/client';
 import ContinuousFormInvoice from '@/components/ContinuousFormInvoice';
 import DateDropdownPicker from '@/components/DateDropdownPicker';
+import { formatDateDDMMYYYY } from '@/lib/formatDate';
 import SearchableStoreSelect from '@/components/SearchableStoreSelect';
 import TransactionItemsTable, { TransactionItemRow } from '@/components/TransactionItemsTable';
 import { ToastContainer, CustomModalDialog, ToastItem, ModalDialogConfig } from '@/components/UIFeedback';
@@ -893,35 +894,52 @@ export default function AdminDashboardPage() {
     }
   };
 
-  // Approve Batch Terpilih
+  // Approve Batch Terpilih (hanya pesanan SUBMITTED, eksekusi paralel & cek error per item)
   const handleApproveBatch = () => {
-    if (selectedOrderIds.length === 0) {
-      showToast('Pilih minimal 1 pesanan terlebih dahulu.', 'info');
+    const targetIds = orders
+      .filter((o) => selectedOrderIds.includes(o.id) && o.status === 'SUBMITTED')
+      .map((o) => o.id);
+
+    if (targetIds.length === 0) {
+      showToast('Pilih minimal 1 pesanan berstatus SUBMITTED untuk disetujui.', 'info');
       return;
     }
 
     showConfirm(
       'Konfirmasi Approve Batch',
-      `Setujui ${selectedOrderIds.length} pesanan sekaligus? Stok gudang akan otomatis dipotong.`,
+      `Setujui ${targetIds.length} pesanan terpilih sekaligus? Stok gudang akan otomatis dipotong.`,
       async () => {
         try {
-          for (const id of selectedOrderIds) {
-            await fetch(`/api/orders/${id}`, {
-              method: 'PATCH',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                action: 'APPROVE',
-                admin_id: adminUser.id,
-              }),
-            });
-          }
+          const results = await Promise.all(
+            targetIds.map(async (id) => {
+              const res = await fetch(`/api/orders/${id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  action: 'APPROVE',
+                  admin_id: adminUser?.id,
+                }),
+              });
+              const json = await res.json().catch(() => ({}));
+              return { ok: res.ok, error: json.error };
+            })
+          );
+
+          const successCount = results.filter((r) => r.ok).length;
+          const failCount = results.length - successCount;
 
           setSelectedOrderIds([]);
-          showToast('Semua pesanan terpilih berhasil disetujui & faktur terbit!', 'success');
-          await loadOrders();
-          await loadInventoryAndAudit();
+          if (failCount === 0) {
+            showToast(`${successCount} pesanan berhasil disetujui & faktur terbit!`, 'success');
+          } else if (successCount > 0) {
+            showToast(`${successCount} disetujui, ${failCount} gagal diproses.`, 'info');
+          } else {
+            showToast(results[0]?.error || 'Gagal menyetujui pesanan terpilih.', 'error');
+          }
+
+          await Promise.all([loadOrders(), loadInventoryAndAudit()]);
         } catch (err: any) {
-          showToast(err.message, 'error');
+          showToast(err.message || 'Gagal memproses approve batch.', 'error');
         }
       },
       'Setujui Semua'
@@ -1436,6 +1454,10 @@ export default function AdminDashboardPage() {
     .filter((o) => o.status === 'APPROVED' && !o.order_no?.startsWith('PO-') && !o.admin_notes?.includes('[FAKTUR_PEMBELIAN_STOK]'))
     .reduce((sum, o) => sum + Number(o.grand_total || 0), 0);
 
+  const selectedSubmittedCount = orders.filter(
+    (o) => selectedOrderIds.includes(o.id) && o.status === 'SUBMITTED'
+  ).length;
+
   const selectedApprovedCount = orders.filter(
     (o) => selectedOrderIds.includes(o.id) && o.status === 'APPROVED'
   ).length;
@@ -1715,13 +1737,15 @@ export default function AdminDashboardPage() {
 
                 {selectedOrderIds.length > 0 && (
                   <div className="flex items-center gap-2">
-                    <button
-                      onClick={handleApproveBatch}
-                      className="h-8 px-3.5 rounded-xl bg-green-600 hover:bg-green-500 text-white font-extrabold text-xs shadow-sm shadow-green-600/30 flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Approve Terpilih ({selectedOrderIds.length})
-                    </button>
+                    {selectedSubmittedCount > 0 && (
+                      <button
+                        onClick={handleApproveBatch}
+                        className="h-8 px-3.5 rounded-xl bg-green-600 hover:bg-green-500 text-white font-extrabold text-xs shadow-sm shadow-green-600/30 flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Approve Terpilih ({selectedSubmittedCount})
+                      </button>
+                    )}
 
                     {selectedApprovedCount > 0 && (
                       <button
@@ -2177,7 +2201,7 @@ export default function AdminDashboardPage() {
                         {routeSchedules.map((item) => (
                           <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-950/40">
                             <td className="p-2.5 font-bold font-mono text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
-                              {item.schedule_date}
+                              {formatDateDDMMYYYY(item.schedule_date)}
                             </td>
                             <td className="p-2.5 font-extrabold text-slate-800 dark:text-slate-200 whitespace-nowrap">
                               {item.sales?.full_name}
@@ -2337,7 +2361,7 @@ export default function AdminDashboardPage() {
                                     : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                                 }`}
                               >
-                                {isOverdue ? `Lewat (${inv.due_date})` : inv.due_date}
+                                {isOverdue ? `Lewat (${formatDateDDMMYYYY(inv.due_date)})` : formatDateDDMMYYYY(inv.due_date)}
                               </span>
                             </td>
                             <td className="p-3 text-right font-semibold">
@@ -2623,7 +2647,7 @@ export default function AdminDashboardPage() {
                       {expensesList.map((exp) => (
                         <tr key={exp.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-950/40">
                           <td className="p-2.5 font-mono font-bold text-emerald-600">{exp.expense_no}</td>
-                          <td className="p-2.5 font-mono">{exp.expense_date}</td>
+                          <td className="p-2.5 font-mono">{formatDateDDMMYYYY(exp.expense_date)}</td>
                           <td className="p-2.5 font-bold">
                             <span className="px-2 py-0.5 rounded-full text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                               {exp.category}
@@ -3119,7 +3143,7 @@ export default function AdminDashboardPage() {
               <div>
                 <span className="text-[11px] text-slate-400 block font-semibold">Sales Penanggung Jawab:</span>
                 <span className="font-bold text-slate-900 dark:text-slate-100">{editingOrder.sales?.full_name || 'Admin'}</span>
-                <span className="text-[10px] text-slate-500 block font-mono">Tgl: {editingOrder.order_date}</span>
+                <span className="text-[10px] text-slate-500 block font-mono">Tgl: {formatDateDDMMYYYY(editingOrder.order_date)}</span>
               </div>
               <div>
                 <span className="text-[11px] text-slate-400 block font-semibold">Status Pembayaran / TOP:</span>
@@ -3657,7 +3681,7 @@ export default function AdminDashboardPage() {
                     storeAddress={orderItem.store?.address}
                     storePhone={orderItem.store?.phone_wa}
                     salesName={orderItem.sales?.full_name || 'Admin'}
-                    orderDate={orderItem.order_date}
+                    orderDate={formatDateDDMMYYYY(orderItem.order_date)}
                     dueDate={(() => {
                       const m = typeof orderItem.admin_notes === 'string' ? orderItem.admin_notes.match(/\[TOP:(\d+)\]/) : null;
                       const td = m ? Number(m[1]) : 0;
@@ -4345,7 +4369,7 @@ export default function AdminDashboardPage() {
               storeAddress={orderItem.store?.address}
               storePhone={orderItem.store?.phone_wa}
               salesName={orderItem.sales?.full_name || 'Admin'}
-              orderDate={orderItem.order_date}
+              orderDate={formatDateDDMMYYYY(orderItem.order_date)}
               dueDate={(() => {
                 const m = typeof orderItem.admin_notes === 'string' ? orderItem.admin_notes.match(/\[TOP:(\d+)\]/) : null;
                 const td = m ? Number(m[1]) : 0;

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { formatDateDDMMYYYY } from '@/lib/formatDate';
 
 export function angkaTerbilang(num: number): string {
   const bilangan = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
@@ -171,7 +172,7 @@ export default function ContinuousFormInvoice({
                   </div>
                   <div className="flex">
                     <span className="w-24 text-slate-700">Tanggal</span>
-                    <span>: {orderDate}</span>
+                    <span>: {formatDateDDMMYYYY(orderDate)}</span>
                   </div>
                   <div className="flex">
                     <span className="w-24 text-slate-700">Kode Sales</span>
