@@ -28,6 +28,62 @@ interface TransactionItemsTableProps {
   allowZeroQty?: boolean;
 }
 
+/** Input jumlah yang mengizinkan pengosongan sementara saat mengetik angka baru (misal 1 -> kosong -> 21) */
+function QtyInput({
+  value,
+  min,
+  disabled,
+  onChange,
+}: {
+  value: number;
+  min: number;
+  disabled?: boolean;
+  onChange: (val: number) => void;
+}) {
+  const [draft, setDraft] = useState<string>(String(value));
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) {
+      setDraft(String(value));
+    }
+  }, [value, focused]);
+
+  return (
+    <input
+      type="number"
+      min={min}
+      value={draft}
+      disabled={disabled}
+      onFocus={(e) => {
+        setFocused(true);
+        e.target.select();
+      }}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setDraft(raw);
+        if (raw.trim() === '') return;
+        const num = Number(raw);
+        if (!Number.isNaN(num) && num >= min) {
+          onChange(num);
+        }
+      }}
+      onBlur={() => {
+        setFocused(false);
+        const num = Number(draft);
+        if (draft.trim() === '' || Number.isNaN(num) || num < min) {
+          setDraft(String(min));
+          onChange(min);
+        } else {
+          setDraft(String(num));
+          onChange(num);
+        }
+      }}
+      className="w-16 px-2 py-1 text-xs font-extrabold text-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+    />
+  );
+}
+
 export default function TransactionItemsTable({
   items,
   inventoryProducts,
@@ -61,14 +117,17 @@ export default function TransactionItemsTable({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Tambah produk ke tabel (opsional: langsung pilih satuan tertentu)
+  // Tambah produk ke tabel (jika tidak klik tombol + [Satuan], otomatis masuk dengan satuan terkecil)
   const handleAddProduct = (prod: any, selectedUnit?: any) => {
     const units = prod.units || [];
-    const defaultUnit = selectedUnit || units.find((u: any) => u.unit_name === 'KTN') || units[0] || {
-      unit_name: 'KTN',
-      conversion_qty: 24,
-      purchase_price: 60000,
-      price_grosir: 72000,
+    const sortedAsc = [...units].sort(
+      (a: any, b: any) => (Number(a.conversion_qty) || 1) - (Number(b.conversion_qty) || 1)
+    );
+    const defaultUnit = selectedUnit || sortedAsc[0] || {
+      unit_name: 'PCS',
+      conversion_qty: 1,
+      purchase_price: 0,
+      price_grosir: 0,
     };
 
     const convQty = Number(defaultUnit.conversion_qty) || 1;
@@ -399,13 +458,11 @@ export default function TransactionItemsTable({
                       {/* Quantity & Pilihan Satuan (Poin 1.b) */}
                       <td className="py-2 px-3 align-middle">
                         <div className="flex items-center justify-center gap-1.5">
-                          <input
-                            type="number"
-                            min={allowZeroQty ? 0 : 1}
+                          <QtyInput
                             value={row.quantity}
-                            onChange={(e) => handleChangeQty(idx, Number(e.target.value))}
+                            min={allowZeroQty ? 0 : 1}
                             disabled={disabled}
-                            className="w-16 px-2 py-1 text-xs font-extrabold text-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                            onChange={(val) => handleChangeQty(idx, val)}
                           />
 
                           <div className="relative">
