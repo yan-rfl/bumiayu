@@ -128,9 +128,9 @@ export default function ContinuousFormInvoice({
   // Auto-fit dinamis berdasarkan ukuran kertas (20,32 x 13,97 cm = 8" x 5.5"), ukuran font, panjang nama item, & tinggi footer
   const fsPx = parseInt(activeFontSize, 10) || 11;
   const lineH = fsPx * 1.25;
-  const rowBaseH = lineH + 4; // py-0.5
-  const usableH = isA4 ? 980 : 440; // 13.97cm (528px) dikurangi padding cetak & margin keamanan driver
-  const fullHeaderH = 5 * lineH + 18;
+  const rowBaseH = lineH + 5; // py-0.5 + border/line-height aktual print
+  const usableH = isA4 ? 950 : 395; // Kalibrasi tinggi efektif 13.97cm pada print preview Windows
+  const fullHeaderH = 5 * lineH + 20;
   const simpleHeaderH = lineH + 14;
   const theadH = lineH + 10;
 
@@ -139,8 +139,8 @@ export default function ContinuousFormInvoice({
   const extraFooterH =
     (cleanNotes.length > 0 ? lineH + 6 : 0) +
     (cleanTerms.length > 0 ? cleanTerms.split('\n').length * lineH + 10 : 0);
-  // Tinggi footer: tanda tangan + Terbilang (estimasi 2 baris) + 4 baris finansial kanan (Sub Total, Total Akhir, DP PO, Tunai)
-  const footerH = 7 * lineH + 34 + extraFooterH;
+  // Tinggi footer aktual: tanda tangan + Terbilang (estimasi 2-3 baris) + kolom finansial kanan
+  const footerH = 8 * lineH + 40 + extraFooterH;
 
   const capSingle = Math.max(rowBaseH * 3, usableH - fullHeaderH - theadH - footerH);
   const capFirstNoFooter = Math.max(rowBaseH * 4, usableH - fullHeaderH - theadH);
