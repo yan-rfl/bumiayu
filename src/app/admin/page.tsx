@@ -954,9 +954,16 @@ export default function AdminDashboardPage() {
   // Cetak Faktur Terpilih (Batch)
   const handleBatchPrint = () => {
     loadInvoiceTemplate();
-    const selectedApproved = orders.filter(
-      (o) => selectedOrderIds.includes(o.id) && o.status === 'APPROVED'
-    );
+    const selectedApproved = orders
+      .filter((o) => selectedOrderIds.includes(o.id) && o.status === 'APPROVED')
+      .sort((a, b) => {
+        const ta = new Date(a.created_at || a.order_date || 0).getTime();
+        const tb = new Date(b.created_at || b.order_date || 0).getTime();
+        if (ta !== tb) return ta - tb;
+        const na = a.invoice?.invoice_no || a.order_no || '';
+        const nb = b.invoice?.invoice_no || b.order_no || '';
+        return na.localeCompare(nb, undefined, { numeric: true });
+      });
 
     if (selectedApproved.length === 0) {
       showToast('Pilih minimal 1 pesanan yang sudah berstatus APPROVED untuk dicetak.', 'info');
