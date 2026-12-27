@@ -657,8 +657,9 @@ export default function SalesPWAPage() {
   const filteredStores = fuzzyFilterAndSort(routeFilteredStores, searchStore, (store) => [
     store.code,
     store.name,
-    store.zone_code,
     store.address,
+    store.zone_code,
+    (store as { owner_name?: string }).owner_name,
   ]);
 
   const sortedProducts = [...products].sort((a, b) =>

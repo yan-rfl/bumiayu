@@ -49,14 +49,15 @@ export default function SearchableStoreSelect({
     return stores.find((s) => s.id === value) || null;
   }, [stores, value]);
 
-  // Filter daftar toko berdasarkan nama, kode, zona, atau alamat (fuzzy & urutan kata fleksibel)
+  // Filter daftar toko berdasarkan nama, alamat, kota/wilayah, kode, atau pemilik (1 search gabungan)
   const filteredStores = useMemo(() => {
     if (!searchQuery.trim()) return stores;
     return fuzzyFilterAndSort(stores, searchQuery, (s) => [
       s.code,
       s.name,
-      s.zone_code,
       s.address,
+      s.zone_code,
+      (s as { owner_name?: string }).owner_name,
     ]);
   }, [stores, searchQuery]);
 
@@ -168,7 +169,7 @@ export default function SearchableStoreSelect({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Ketik nama toko, kode, atau wilayah..."
+                placeholder="Ketik nama toko, alamat, kota/wilayah, atau kode..."
                 className="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-1 focus:ring-emerald-500 font-medium"
               />
             </div>

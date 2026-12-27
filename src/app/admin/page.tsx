@@ -45,6 +45,7 @@ import {
   UserPlus,
   Settings,
   FileSpreadsheet,
+  BarChart3,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import ContinuousFormInvoice from '@/components/ContinuousFormInvoice';
@@ -57,7 +58,7 @@ import { ToastContainer, CustomModalDialog, ToastItem, ModalDialogConfig } from 
 export default function AdminDashboardPage() {
   const router = useRouter();
   const [adminUser, setAdminUser] = useState<any>(null);
-  const [activeTab, setActiveTab] = useState<'review' | 'recap' | 'routes' | 'settlement' | 'finance' | 'inventory' | 'audit'>('review');
+  const [activeTab, setActiveTab] = useState<'review' | 'recap' | 'routes' | 'settlement' | 'finance' | 'inventory' | 'sales_performance' | 'audit'>('review');
 
   // Toast & Custom Modal Dialog State
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -109,6 +110,16 @@ export default function AdminDashboardPage() {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [invoiceTypeFilter, setInvoiceTypeFilter] = useState<'ALL' | 'SALES' | 'PURCHASE'>('ALL');
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
+
+  // Performa Sales State (Filter Durasi Tanggal)
+  const [perfStartDate, setPerfStartDate] = useState('');
+  const [perfEndDate, setPerfEndDate] = useState('');
+
+  useEffect(() => {
+    const now = new Date();
+    setPerfStartDate(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`);
+    setPerfEndDate(now.toISOString().split('T')[0]);
+  }, []);
   const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
   const [masterStoresList, setMasterStoresList] = useState<any[]>([]);
 
@@ -1455,6 +1466,8 @@ export default function AdminDashboardPage() {
       const score = fuzzyScore(orderSearchQuery, [
         o.order_no,
         o.store?.name,
+        o.store?.address,
+        o.store?.zone_code,
         o.sales?.full_name,
       ]);
       if (score === 0) return false;
@@ -1648,6 +1661,17 @@ export default function AdminDashboardPage() {
           >
             <Boxes className="w-4 h-4 shrink-0" />
             <span>Stok & Produk</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('sales_performance')}
+            className={`pb-3 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 sm:gap-2 border-b-2 whitespace-nowrap transition-all flex-1 min-w-max px-2.5 sm:px-3 text-center ${
+              activeTab === 'sales_performance'
+                ? 'border-emerald-600 text-emerald-600'
+                : 'border-transparent text-slate-500 hover:text-slate-700'
+            }`}
+          >
+            <BarChart3 className="w-4 h-4 shrink-0" />
+            <span>Performa Sales</span>
           </button>
           <button
             onClick={() => {
@@ -2995,6 +3019,260 @@ export default function AdminDashboardPage() {
             </div>
           </div>
         )}
+
+        {/* TAB PERFORMA SALES (OMSET PER DURASI) */}
+        {activeTab === 'sales_performance' && (() => {
+          const salesOrdersOnly = orders.filter((o) => {
+            const isPurchase = o.order_no?.startsWith('PO-') || o.admin_notes?.includes('[FAKTUR_PEMBELIAN_STOK]');
+            if (isPurchase) return false;
+            const d = (o.order_date || '').split('T')[0];
+            if (perfStartDate && d < perfStartDate) return false;
+            if (perfEndDate && d > perfEndDate) return false;
+            return true;
+          });
+
+          const bySales: Record<string, {
+            id: string;
+            name: string;
+            username: string;
+            approvedOmset: number;
+            pendingOmset: number;
+            approvedCount: number;
+            pendingCount: number;
+            storeIds: Set<string>;
+          }> = {};
+
+          for (const s of salesList) {
+            bySales[s.id] = {
+              id: s.id,
+              name: s.full_name || s.username || 'Sales',
+              username: s.username || '',
+              approvedOmset: 0,
+              pendingOmset: 0,
+              approvedCount: 0,
+              pendingCount: 0,
+              storeIds: new Set(),
+            };
+          }
+
+          for (const o of salesOrdersOnly) {
+            if (o.status === 'REJECTED' || o.status === 'CANCELLED') continue;
+            const sid = o.sales_id || 'unknown';
+            if (!bySales[sid]) {
+              bySales[sid] = {
+                id: sid,
+                name: o.sales?.full_name || o.sales?.username || 'Admin / Lainnya',
+                username: o.sales?.username || '',
+                approvedOmset: 0,
+                pendingOmset: 0,
+                approvedCount: 0,
+                pendingCount: 0,
+                storeIds: new Set(),
+              };
+            }
+            const amount = Number(o.grand_total || 0);
+            if (o.status === 'APPROVED') {
+              bySales[sid].approvedOmset += amount;
+              bySales[sid].approvedCount += 1;
+              if (o.store_id) bySales[sid].storeIds.add(o.store_id);
+            } else {
+              bySales[sid].pendingOmset += amount;
+              bySales[sid].pendingCount += 1;
+            }
+          }
+
+          const rankedSales = Object.values(bySales).sort(
+            (a, b) => b.approvedOmset - a.approvedOmset || b.pendingOmset - a.pendingOmset
+          );
+          const totalApprovedOmset = rankedSales.reduce((s, r) => s + r.approvedOmset, 0);
+          const totalApprovedCount = rankedSales.reduce((s, r) => s + r.approvedCount, 0);
+          const totalPendingOmset = rankedSales.reduce((s, r) => s + r.pendingOmset, 0);
+          const topSales = rankedSales[0];
+
+          const applyPreset = (preset: 'today' | '7d' | 'month' | 'all') => {
+            const now = new Date();
+            const todayStr = now.toISOString().split('T')[0];
+            if (preset === 'today') {
+              setPerfStartDate(todayStr);
+              setPerfEndDate(todayStr);
+            } else if (preset === '7d') {
+              const d = new Date();
+              d.setDate(d.getDate() - 6);
+              setPerfStartDate(d.toISOString().split('T')[0]);
+              setPerfEndDate(todayStr);
+            } else if (preset === 'month') {
+              setPerfStartDate(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`);
+              setPerfEndDate(todayStr);
+            } else {
+              setPerfStartDate('');
+              setPerfEndDate('');
+            }
+          };
+
+          return (
+            <div className="space-y-4">
+              {/* Filter Durasi Tanggal */}
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                <div>
+                  <h3 className="font-bold text-sm flex items-center gap-2 text-slate-900 dark:text-slate-100">
+                    <BarChart3 className="w-4 h-4 text-emerald-600" />
+                    Performa & Omset Sales per Durasi
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Menghitung omset penjualan (faktur berstatus APPROVED) dan pesanan berjalan tiap sales pada rentang tanggal terpilih.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-end gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-500 mb-1">Dari Tanggal</label>
+                    <DateDropdownPicker value={perfStartDate} onChange={setPerfStartDate} />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-500 mb-1">Sampai Tanggal</label>
+                    <DateDropdownPicker value={perfEndDate} onChange={setPerfEndDate} />
+                  </div>
+                  <div className="flex items-center gap-1.5 pb-0.5">
+                    <button
+                      type="button"
+                      onClick={() => applyPreset('today')}
+                      className="px-2.5 py-1.5 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-slate-700 dark:text-slate-300 cursor-pointer"
+                    >
+                      Hari Ini
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyPreset('7d')}
+                      className="px-2.5 py-1.5 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-slate-700 dark:text-slate-300 cursor-pointer"
+                    >
+                      7 Hari
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyPreset('month')}
+                      className="px-2.5 py-1.5 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-slate-700 dark:text-slate-300 cursor-pointer"
+                    >
+                      Bulan Ini
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyPreset('all')}
+                      className="px-2.5 py-1.5 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-slate-700 dark:text-slate-300 cursor-pointer"
+                    >
+                      Semua
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Ringkasan KPI */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
+                  <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Total Omset Approved</div>
+                  <div className="text-xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-1">
+                    Rp {totalApprovedOmset.toLocaleString('id-ID')}
+                  </div>
+                </div>
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
+                  <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Faktur Approved</div>
+                  <div className="text-xl font-extrabold text-slate-900 dark:text-slate-100 mt-1">
+                    {totalApprovedCount} Faktur
+                  </div>
+                </div>
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
+                  <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Order Belum Approve</div>
+                  <div className="text-xl font-extrabold text-amber-600 dark:text-amber-400 mt-1">
+                    Rp {totalPendingOmset.toLocaleString('id-ID')}
+                  </div>
+                </div>
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
+                  <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Sales Tertinggi</div>
+                  <div className="text-base font-extrabold text-slate-900 dark:text-slate-100 mt-1 truncate">
+                    {topSales && topSales.approvedOmset > 0 ? topSales.name : '-'}
+                  </div>
+                  {topSales && topSales.approvedOmset > 0 && (
+                    <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                      Rp {topSales.approvedOmset.toLocaleString('id-ID')}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Tabel Peringkat Performa Sales */}
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase tracking-wider text-slate-500 font-bold">
+                        <th className="py-3 px-4 text-center w-14">Rank</th>
+                        <th className="py-3 px-4">Nama Sales</th>
+                        <th className="py-3 px-4 text-center">Faktur Approved</th>
+                        <th className="py-3 px-4 text-center">Toko Terlayani</th>
+                        <th className="py-3 px-4 text-right">Rata-rata / Faktur</th>
+                        <th className="py-3 px-4 text-right">Order Pending</th>
+                        <th className="py-3 px-4 text-right">Total Omset (Approved)</th>
+                        <th className="py-3 px-4 w-44">Kontribusi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {rankedSales.length === 0 ? (
+                        <tr>
+                          <td colSpan={8} className="py-8 text-center text-slate-400 italic">
+                            Belum ada data sales atau transaksi pada durasi ini.
+                          </td>
+                        </tr>
+                      ) : (
+                        rankedSales.map((row, idx) => {
+                          const pct = totalApprovedOmset > 0 ? Math.round((row.approvedOmset / totalApprovedOmset) * 1000) / 10 : 0;
+                          const avg = row.approvedCount > 0 ? Math.round(row.approvedOmset / row.approvedCount) : 0;
+                          return (
+                            <tr key={row.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-950/40">
+                              <td className="py-3 px-4 text-center font-extrabold text-slate-700 dark:text-slate-300">
+                                #{idx + 1}
+                              </td>
+                              <td className="py-3 px-4">
+                                <div className="font-extrabold text-slate-900 dark:text-slate-100">{row.name}</div>
+                                {row.username && (
+                                  <div className="text-[10px] font-mono text-slate-400">@{row.username}</div>
+                                )}
+                              </td>
+                              <td className="py-3 px-4 text-center font-bold">
+                                {row.approvedCount}
+                              </td>
+                              <td className="py-3 px-4 text-center font-bold">
+                                {row.storeIds.size} Toko
+                              </td>
+                              <td className="py-3 px-4 text-right font-semibold text-slate-600 dark:text-slate-300">
+                                Rp {avg.toLocaleString('id-ID')}
+                              </td>
+                              <td className="py-3 px-4 text-right text-amber-600 dark:text-amber-400 font-semibold">
+                                {row.pendingCount > 0 ? `Rp ${row.pendingOmset.toLocaleString('id-ID')} (${row.pendingCount})` : '-'}
+                              </td>
+                              <td className="py-3 px-4 text-right font-extrabold text-emerald-700 dark:text-emerald-400">
+                                Rp {row.approvedOmset.toLocaleString('id-ID')}
+                              </td>
+                              <td className="py-3 px-4">
+                                <div className="flex items-center gap-2">
+                                  <div className="flex-1 h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                    <div
+                                      className="h-full bg-emerald-600 rounded-full transition-all"
+                                      style={{ width: `${Math.min(100, pct)}%` }}
+                                    />
+                                  </div>
+                                  <span className="font-mono font-bold text-[11px] w-11 text-right">{pct}%</span>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* TAB 4: AUDIT TRAIL LOGS */}
         {activeTab === 'audit' && (
