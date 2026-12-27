@@ -125,11 +125,11 @@ export default function ContinuousFormInvoice({
   const activeFontSize = template.fontSize || '11px';
   const isA4 = template.paperSize === 'continuous_a4';
 
-  // Auto-fit dinamis berdasarkan ukuran kertas, ukuran font, panjang nama item, & ada/tidaknya footer/notes
+  // Auto-fit dinamis berdasarkan ukuran kertas (20,32 x 13,97 cm = 8" x 5.5"), ukuran font, panjang nama item, & tinggi footer
   const fsPx = parseInt(activeFontSize, 10) || 11;
   const lineH = fsPx * 1.25;
   const rowBaseH = lineH + 4; // py-0.5
-  const usableH = isA4 ? 1000 : 472; // 11in / 5.5in dikurangi padding cetak & margin keamanan
+  const usableH = isA4 ? 980 : 440; // 13.97cm (528px) dikurangi padding cetak & margin keamanan driver
   const fullHeaderH = 5 * lineH + 18;
   const simpleHeaderH = lineH + 14;
   const theadH = lineH + 10;
@@ -139,7 +139,8 @@ export default function ContinuousFormInvoice({
   const extraFooterH =
     (cleanNotes.length > 0 ? lineH + 6 : 0) +
     (cleanTerms.length > 0 ? cleanTerms.split('\n').length * lineH + 10 : 0);
-  const footerH = 8 * lineH + 28 + extraFooterH;
+  // Tinggi footer: tanda tangan + Terbilang (estimasi 2 baris) + 4 baris finansial kanan (Sub Total, Total Akhir, DP PO, Tunai)
+  const footerH = 7 * lineH + 34 + extraFooterH;
 
   const capSingle = Math.max(rowBaseH * 3, usableH - fullHeaderH - theadH - footerH);
   const capFirstNoFooter = Math.max(rowBaseH * 4, usableH - fullHeaderH - theadH);
@@ -207,7 +208,7 @@ export default function ContinuousFormInvoice({
           <div
             key={pageIdx}
             className={`w-full max-w-4xl mx-auto p-4 sm:p-6 bg-[#fafaf7] text-slate-900 border border-slate-300 shadow-xs print:shadow-none print:border-none print:max-w-none print:w-full print:bg-white print:text-black print:px-6 print:pt-8 print:pb-2 print:m-0 leading-tight flex flex-col justify-between invoice-print-force-black ${
-              isA4 ? 'min-h-[10.8in] print:min-h-[10.8in]' : 'min-h-[5.15in] print:min-h-[5.05in]'
+              isA4 ? 'min-h-[10.5in] print:min-h-[10.5in]' : 'min-h-[5.0in] print:min-h-[4.75in]'
             }`}
             style={{
               fontFamily: 'Courier New, Courier, monospace',
@@ -390,62 +391,46 @@ export default function ContinuousFormInvoice({
                   </div>
 
                   {/* Kolom 2 (Tengah): Detail Potongan & Pajak */}
-                  <div className="col-span-3 space-y-0.5 text-right pr-3 border-r border-dashed border-slate-300">
-                    <div className="flex justify-between">
+                  <div className="col-span-4 space-y-0.5 text-right pr-3 border-r border-dashed border-slate-300">
+                    <div className="flex justify-between whitespace-nowrap gap-2">
                       <span className="text-slate-600">Jml Item :</span>
                       <span>{Number(totalItemQty).toLocaleString('id-ID', { minimumFractionDigits: 2 })}</span>
                     </div>
-                    <div className="flex justify-between">
+                    <div className="flex justify-between whitespace-nowrap gap-2">
                       <span className="text-slate-600">Potongan :</span>
                       <span>0,00 % &nbsp; 0,00</span>
                     </div>
-                    <div className="flex justify-between">
+                    <div className="flex justify-between whitespace-nowrap gap-2">
                       <span className="text-slate-600">Pajak :</span>
                       <span>0,00 % &nbsp; 0,00</span>
                     </div>
-                    <div className="flex justify-between">
+                    <div className="flex justify-between whitespace-nowrap gap-2">
                       <span className="text-slate-600">Biaya Lain :</span>
                       <span>0,00</span>
                     </div>
-                    <div className="flex justify-between pt-0.5 border-t border-dashed border-slate-300">
+                    <div className="flex justify-between whitespace-nowrap gap-2 pt-0.5 border-t border-dashed border-slate-300">
                       <span className="text-slate-600">Tanggal Jt :</span>
                       <span>{dueDate}</span>
                     </div>
                   </div>
 
                   {/* Kolom 3 (Kanan): Ringkasan Finansial & Total Akhir */}
-                  <div className="col-span-4 space-y-0.5 text-right pl-1">
-                    <div className="flex justify-between">
+                  <div className="col-span-3 space-y-0.5 text-right pl-1">
+                    <div className="flex justify-between whitespace-nowrap gap-2">
                       <span className="text-slate-600">Sub Total :</span>
                       <span>{fmt(grandTotal)}</span>
                     </div>
-                    <div className="flex justify-between" style={{ fontSize: '105%' }}>
+                    <div className="flex justify-between whitespace-nowrap gap-2" style={{ fontSize: '105%' }}>
                       <span>Total Akhir :</span>
                       <span>{fmt(grandTotal)}</span>
                     </div>
-                    <div className="flex justify-between text-slate-500">
+                    <div className="flex justify-between whitespace-nowrap gap-2 text-slate-500">
                       <span>DP PO :</span>
                       <span>0,00</span>
                     </div>
-                    <div className="flex justify-between">
+                    <div className="flex justify-between whitespace-nowrap gap-2">
                       <span className="text-slate-600">Tunai :</span>
                       <span>{isCredit ? '0,00' : fmt(grandTotal)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-600">Kredit :</span>
-                      <span>{isCredit ? fmt(grandTotal) : '0,00'}</span>
-                    </div>
-                    <div className="flex justify-between text-slate-500">
-                      <span>K. Debit :</span>
-                      <span>0,00</span>
-                    </div>
-                    <div className="flex justify-between text-slate-500">
-                      <span>K. Kredit :</span>
-                      <span>0,00</span>
-                    </div>
-                    <div className="flex justify-between text-slate-500">
-                      <span>Kembali :</span>
-                      <span>0,00</span>
                     </div>
                   </div>
                 </div>

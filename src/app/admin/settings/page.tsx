@@ -469,7 +469,7 @@ export default function AdminSettingsPage() {
       ];
     }
 
-    // multi_page: 15 items (akan pecah ke Halaman 2 jika itemsPerPage = 11)
+    // multi_page: 24 items agar selalu terpecah ke Halaman 2+ di semua ukuran font
     return [
       { name: 'CH SAFE NIGHT 42 G 7 (30)', sku: 'PS7', unit_name: 'PCS', quantity: 2, unit_price: 22220, total_price: 44440, discount_percent: 0 },
       { name: 'C COOLING 23 WING 7 (48)', sku: 'SW7', unit_name: 'PCS', quantity: 6, unit_price: 7600, total_price: 45600, discount_percent: 0 },
@@ -486,6 +486,15 @@ export default function AdminSettingsPage() {
       { name: 'SB HARMONI GRAPE (72)', sku: 'DG', unit_name: 'PCS', quantity: 24, unit_price: 2535, total_price: 60840, discount_percent: 0 },
       { name: 'SB HARMONI STROBERI (72)', sku: 'TOS', unit_name: 'PCS', quantity: 24, unit_price: 2535, total_price: 60840, discount_percent: 0 },
       { name: 'VAPE JMB TANPA ASAP (60)', sku: 'CTA', unit_name: 'KTN', quantity: 1, unit_price: 273000, total_price: 273000, discount_percent: 0 },
+      { name: 'CH SAFE NIGHT 35 WING 5 (40)', sku: 'CHSN35W5', unit_name: 'KTN', quantity: 6, unit_price: 342000, total_price: 2052000, discount_percent: 0 },
+      { name: 'CH MAXI NON 8 (60)', sku: 'CHMXN8', unit_name: 'PCS', quantity: 12, unit_price: 4841, total_price: 58092, discount_percent: 0 },
+      { name: 'CH MAXI WING 7 (60)', sku: 'CHMXW7', unit_name: 'PCS', quantity: 12, unit_price: 6078, total_price: 72936, discount_percent: 0 },
+      { name: 'CH SAFE NIGHT 29 WING 9 (48)', sku: 'CHSN29W9', unit_name: 'PCS', quantity: 10, unit_price: 9320, total_price: 93200, discount_percent: 0 },
+      { name: 'CH SAFE NIGHT 29 WING 2 (24)', sku: 'CHSN29W2', unit_name: 'RTG', quantity: 3, unit_price: 25750, total_price: 77250, discount_percent: 0 },
+      { name: 'GR POP UP 130 6 IN 1 (10)', sku: 'GRPOP130', unit_name: 'PAK', quantity: 2, unit_price: 18150, total_price: 36300, discount_percent: 0 },
+      { name: 'PORSTEK 500ML (12)', sku: 'PB500', unit_name: 'PCS', quantity: 3, unit_price: 15871, total_price: 47613, discount_percent: 0 },
+      { name: 'LV 80 AVOCADO (72)', sku: 'LV80AV', unit_name: 'PCS', quantity: 12, unit_price: 3649, total_price: 43788, discount_percent: 0 },
+      { name: 'LV 80 ALMOND VANILLA (72)', sku: 'LV80AL', unit_name: 'PCS', quantity: 12, unit_price: 3649, total_price: 43788, discount_percent: 0 },
     ];
   }, [previewSampleType]);
 
