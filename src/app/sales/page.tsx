@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { fuzzyFilterAndSort } from '@/lib/fuzzySearch';
 import {
@@ -448,8 +448,10 @@ export default function SalesPWAPage() {
   const cartTotal = cart.reduce((sum, item) => sum + item.total_price, 0);
   const totalItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
-  // Submit Sales Order
+  // Submit Sales Order (with synchronous double-click guard)
+  const submittingOrderRef = useRef(false);
   const handleSubmitOrder = async () => {
+    if (submittingOrderRef.current) return;
     if (!selectedStore) {
       showToast('Pilih toko pelanggan terlebih dahulu.', 'error');
       return;
@@ -459,6 +461,7 @@ export default function SalesPWAPage() {
       return;
     }
 
+    submittingOrderRef.current = true;
     setSubmitting(true);
     const today = new Date().toISOString().split('T')[0];
     const orderPayload = {
@@ -519,6 +522,7 @@ export default function SalesPWAPage() {
       console.error(e);
       showToast('Terjadi kesalahan saat memproses pesanan.', 'error');
     } finally {
+      submittingOrderRef.current = false;
       setSubmitting(false);
     }
   };

@@ -8,7 +8,7 @@ export async function PATCH(
   try {
     const { id } = await context.params;
     const body = await req.json();
-    const { action, admin_id, items, admin_notes, bypass_token } = body;
+    const { action, admin_id, items, admin_notes, bypass_token, top_days } = body;
 
     const supabase = createAdminClient();
 
@@ -85,12 +85,15 @@ export async function PATCH(
         }
       }
 
-      const prevTopTagMatch = typeof order.admin_notes === 'string' ? order.admin_notes.match(/\[TOP:\d+\]/) : null;
-      const incomingAdminNotes = admin_notes || 'Pesanan diperbarui / disesuaikan.';
-      const preservedAdminNotes =
-        prevTopTagMatch && !incomingAdminNotes.includes('[TOP:')
-          ? `${prevTopTagMatch[0]} ${incomingAdminNotes}`
-          : incomingAdminNotes;
+      const prevTopMatch = typeof order.admin_notes === 'string' ? order.admin_notes.match(/\[TOP:(\d+)\]/) : null;
+      const oldTopDays = prevTopMatch ? Number(prevTopMatch[1]) : 0;
+      const newTopDays =
+        top_days !== undefined && top_days !== null
+          ? Math.max(0, Number(top_days) || 0)
+          : oldTopDays;
+
+      const rawNotes = (admin_notes || '').replace(/\[TOP:\d+\]\s*/g, '').trim() || 'Pesanan diperbarui / disesuaikan.';
+      const preservedAdminNotes = `[TOP:${newTopDays}] ${rawNotes}`;
 
       // Update total SO dan flag edited
       await supabase
@@ -103,6 +106,12 @@ export async function PATCH(
           updated_at: new Date().toISOString(),
         })
         .eq('id', id);
+
+      const computeDueDate = (baseDateStr?: string | null) => {
+        const d = baseDateStr ? new Date(baseDateStr) : new Date();
+        d.setDate(d.getDate() + newTopDays);
+        return d.toISOString().split('T')[0];
+      };
 
       // Sinkronkan juga ke sales_invoices, stok gudang, dan piutang toko jika order sudah APPROVED (retur / penyesuaian)
       if (order.status === 'APPROVED') {
@@ -137,7 +146,7 @@ export async function PATCH(
 
         const { data: existingInv } = await supabase
           .from('sales_invoices')
-          .select('id, paid_amount')
+          .select('id, paid_amount, invoice_date')
           .eq('sales_order_id', id)
           .maybeSingle();
 
@@ -153,16 +162,18 @@ export async function PATCH(
               total_amount: newGrandTotal,
               remaining_balance: newRemaining,
               payment_status: newPayStatus,
+              due_date: computeDueDate(existingInv.invoice_date || order.order_date),
               updated_at: new Date().toISOString(),
             })
             .eq('id', existingInv.id);
         }
 
-        const topDaysMatch = prevTopTagMatch ? Number(prevTopTagMatch[0].match(/\d+/)?.[0] || 0) : 0;
-        if (topDaysMatch > 0 && order.store) {
-          const grandDelta = newGrandTotal - Number(order.grand_total || 0);
-          if (grandDelta !== 0) {
-            const updatedDebt = Math.max(0, Number(order.store.current_debt || 0) + grandDelta);
+        if (order.store) {
+          const oldDebtContribution = oldTopDays > 0 ? Number(order.grand_total || 0) : 0;
+          const newDebtContribution = newTopDays > 0 ? newGrandTotal : 0;
+          const debtDelta = newDebtContribution - oldDebtContribution;
+          if (debtDelta !== 0) {
+            const updatedDebt = Math.max(0, Number(order.store.current_debt || 0) + debtDelta);
             await supabase
               .from('stores')
               .update({ current_debt: updatedDebt })
@@ -175,6 +186,7 @@ export async function PATCH(
           .update({
             total_amount: newGrandTotal,
             remaining_balance: newGrandTotal,
+            due_date: computeDueDate(order.order_date),
             updated_at: new Date().toISOString(),
           })
           .eq('sales_order_id', id);
@@ -365,6 +377,104 @@ export async function PATCH(
     }
 
     return NextResponse.json({ error: 'Aksi tidak dikenali.' }, { status: 400 });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Internal Server Error';
+    return NextResponse.json({ error: msg }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    const { searchParams } = new URL(req.url);
+    const admin_id = searchParams.get('admin_id');
+
+    const supabase = createAdminClient();
+
+    const { data: order, error: fetchErr } = await supabase
+      .from('sales_orders')
+      .select('*, store:stores(*), items:sales_order_items(*)')
+      .eq('id', id)
+      .single();
+
+    if (fetchErr || !order) {
+      return NextResponse.json({ error: 'Faktur / pesanan tidak ditemukan.' }, { status: 404 });
+    }
+
+    const isPurchase =
+      order.order_no?.startsWith('PO-') ||
+      (typeof order.admin_notes === 'string' && order.admin_notes.includes('[FAKTUR_PEMBELIAN_STOK]'));
+
+    if (order.status === 'APPROVED') {
+      // Kembalikan stok gudang
+      const baseByProduct: Record<string, number> = {};
+      for (const it of order.items || []) {
+        const pid = it.product_id;
+        const baseQty = Number(it.quantity || 0) * Number(it.conversion_qty || 1);
+        baseByProduct[pid] = (baseByProduct[pid] || 0) + baseQty;
+      }
+
+      await Promise.all(
+        Object.entries(baseByProduct).map(async ([pid, qty]) => {
+          const { data: st } = await supabase
+            .from('inventory_stocks')
+            .select('stock_base_unit')
+            .eq('product_id', pid)
+            .maybeSingle();
+          const curStock = st ? Number(st.stock_base_unit) : 0;
+          const nextStock = isPurchase ? Math.max(0, curStock - qty) : curStock + qty;
+          await supabase.from('inventory_stocks').upsert({
+            product_id: pid,
+            stock_base_unit: nextStock,
+            updated_at: new Date().toISOString(),
+          });
+        })
+      );
+
+      // Hapus invoice terkait + payments + sesuaikan piutang toko
+      const { data: existingInv } = await supabase
+        .from('sales_invoices')
+        .select('id, remaining_balance')
+        .eq('sales_order_id', id)
+        .maybeSingle();
+
+      if (existingInv) {
+        await supabase.from('payments').delete().eq('invoice_id', existingInv.id);
+
+        const topMatch = typeof order.admin_notes === 'string' ? order.admin_notes.match(/\[TOP:(\d+)\]/) : null;
+        const topDays = topMatch ? Number(topMatch[1]) : 0;
+        if (topDays > 0 && order.store && Number(existingInv.remaining_balance || 0) > 0) {
+          const updatedDebt = Math.max(
+            0,
+            Number(order.store.current_debt || 0) - Number(existingInv.remaining_balance || 0)
+          );
+          await supabase.from('stores').update({ current_debt: updatedDebt }).eq('id', order.store_id);
+        }
+
+        await supabase.from('sales_invoices').delete().eq('id', existingInv.id);
+      }
+    }
+
+    const { error: delErr } = await supabase.from('sales_orders').delete().eq('id', id);
+    if (delErr) {
+      return NextResponse.json({ error: delErr.message }, { status: 400 });
+    }
+
+    if (admin_id) {
+      await supabase.from('audit_trails').insert({
+        user_id: admin_id,
+        action_type: 'DELETE',
+        module: 'SALES_ORDER',
+        record_id: order.order_no,
+        old_value: { order_no: order.order_no, store_name: order.store?.name, grand_total: order.grand_total, status: order.status },
+        notes: `Admin menghapus faktur/pesanan ${order.order_no}`,
+      });
+    }
+
+    return NextResponse.json({ success: true, message: `Faktur ${order.order_no} berhasil dihapus.` });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Internal Server Error';
     return NextResponse.json({ error: msg }, { status: 500 });

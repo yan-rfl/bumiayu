@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { fuzzyScore } from '@/lib/fuzzySearch';
 import {
@@ -126,6 +126,7 @@ export default function AdminDashboardPage() {
     items: [],
   });
   const [savingPurchase, setSavingPurchase] = useState(false);
+  const submittingPurchaseRef = useRef(false);
 
   // Modal Buat Faktur Penjualan Baru (Input Manual Admin untuk Sales)
   const [isAddSalesOrderModalOpen, setIsAddSalesOrderModalOpen] = useState(false);
@@ -145,10 +146,12 @@ export default function AdminDashboardPage() {
     items: [],
   });
   const [savingSalesOrder, setSavingSalesOrder] = useState(false);
+  const submittingSalesOrderRef = useRef(false);
 
   // Modal Detail / Edit Order & Tambah Produk
   const [editingOrder, setEditingOrder] = useState<any | null>(null);
   const [editItems, setEditItems] = useState<TransactionItemRow[]>([]);
+  const [editTopDays, setEditTopDays] = useState<number>(0);
   const [adminNotes, setAdminNotes] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
   const [selectedAddProductId, setSelectedAddProductId] = useState('');
@@ -996,6 +999,7 @@ export default function AdminDashboardPage() {
 
   const handleSavePurchase = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingPurchaseRef.current) return;
     if (!purchaseForm.store_id) {
       showToast('Pilih toko asal pembelian / supplier terlebih dahulu.', 'error');
       return;
@@ -1005,6 +1009,7 @@ export default function AdminDashboardPage() {
       return;
     }
 
+    submittingPurchaseRef.current = true;
     setSavingPurchase(true);
     try {
       const res = await fetch('/api/purchases', {
@@ -1025,6 +1030,7 @@ export default function AdminDashboardPage() {
     } catch (err: any) {
       showToast(err.message, 'error');
     } finally {
+      submittingPurchaseRef.current = false;
       setSavingPurchase(false);
     }
   };
@@ -1057,7 +1063,9 @@ export default function AdminDashboardPage() {
         };
       })
     );
-    setAdminNotes(order.admin_notes || '');
+    const topMatch = typeof order.admin_notes === 'string' ? order.admin_notes.match(/\[TOP:(\d+)\]/) : null;
+    setEditTopDays(topMatch ? Number(topMatch[1]) : 0);
+    setAdminNotes((order.admin_notes || '').replace(/\[TOP:\d+\]\s*/g, '').trim());
   };
 
   // Modal Faktur Penjualan Baru Handlers (Poin 2 Permintaan User)
@@ -1088,6 +1096,7 @@ export default function AdminDashboardPage() {
 
   const handleSaveSalesOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingSalesOrderRef.current) return;
     if (!newSalesOrderForm.store_id) {
       showToast('Pilih toko pelanggan terlebih dahulu.', 'error');
       return;
@@ -1101,6 +1110,7 @@ export default function AdminDashboardPage() {
       return;
     }
 
+    submittingSalesOrderRef.current = true;
     setSavingSalesOrder(true);
     try {
       const res = await fetch('/api/orders', {
@@ -1126,6 +1136,7 @@ export default function AdminDashboardPage() {
     } catch (err: any) {
       showToast(err.message, 'error');
     } finally {
+      submittingSalesOrderRef.current = false;
       setSavingSalesOrder(false);
     }
   };
@@ -1169,6 +1180,7 @@ export default function AdminDashboardPage() {
           admin_id: adminUser.id,
           items: editItems,
           admin_notes: adminNotes,
+          top_days: editTopDays,
         }),
       });
 
@@ -1184,6 +1196,34 @@ export default function AdminDashboardPage() {
     } finally {
       setSavingEdit(false);
     }
+  };
+
+  // Hapus Faktur / Pesanan
+  const handleDeleteOrder = (order: any) => {
+    showConfirm(
+      'Hapus Faktur / Pesanan',
+      `Hapus permanen ${order.order_no} (${order.store?.name || 'Toko'})? ${
+        order.status === 'APPROVED'
+          ? 'Stok gudang, faktur piutang, dan saldo hutang toko akan otomatis disesuaikan kembali.'
+          : ''
+      }`,
+      async () => {
+        try {
+          const res = await fetch(`/api/orders/${order.id}?admin_id=${adminUser?.id || ''}`, {
+            method: 'DELETE',
+          });
+          const json = await res.json();
+          if (!res.ok) throw new Error(json.error || 'Gagal menghapus faktur.');
+          showToast(json.message || 'Faktur berhasil dihapus.', 'success');
+          await loadOrders();
+          if (order.status === 'APPROVED') {
+            void loadInventoryAndAudit();
+          }
+        } catch (err: any) {
+          showToast(err.message, 'error');
+        }
+      }
+    );
   };
 
   // Handler Pengaturan Satuan Custom Produk Baru
@@ -1883,10 +1923,19 @@ export default function AdminDashboardPage() {
                                 {/* Edit Button */}
                                 <button
                                   onClick={() => openEditModal(order)}
-                                  title="Lihat & Sesuaikan Kuantitas Item"
-                                  className="w-8 h-8 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center transition-colors shrink-0 shadow-2xs"
+                                  title="Lihat & Sesuaikan Kuantitas Item / Jatuh Tempo"
+                                  className="w-8 h-8 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center transition-colors shrink-0 shadow-2xs cursor-pointer"
                                 >
                                   <Edit className="w-3.5 h-3.5" />
+                                </button>
+
+                                {/* Delete Button */}
+                                <button
+                                  onClick={() => handleDeleteOrder(order)}
+                                  title="Hapus Faktur / Pesanan"
+                                  className="w-8 h-8 rounded-xl border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center transition-colors shrink-0 shadow-2xs cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
                                 </button>
 
                                 {/* Tombol Approve (Ukuran w-28 h-8) - Brighter Vibrant Green */}
@@ -3138,14 +3187,21 @@ export default function AdminDashboardPage() {
                 <span className="text-[10px] text-slate-500 block font-mono">Tgl: {formatDateDDMMYYYY(editingOrder.order_date)}</span>
               </div>
               <div>
-                <span className="text-[11px] text-slate-400 block font-semibold">Status Pembayaran / TOP:</span>
-                <span className="font-bold text-slate-900 dark:text-slate-100">
-                  {(() => {
-                    const m = typeof editingOrder.admin_notes === 'string' ? editingOrder.admin_notes.match(/\[TOP:(\d+)\]/) : null;
-                    const td = m ? Number(m[1]) : 0;
-                    return td > 0 ? `TOP ${td} Hari` : 'Tunai / Cash';
-                  })()}
-                </span>
+                <span className="text-[11px] text-slate-400 block font-semibold mb-1">Durasi Jatuh Tempo / TOP:</span>
+                <select
+                  value={editTopDays}
+                  onChange={(e) => setEditTopDays(Number(e.target.value))}
+                  disabled={savingEdit}
+                  className="w-full px-2.5 py-1.5 text-xs font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+                >
+                  <option value={0}>Tunai / Cash (0 Hari)</option>
+                  <option value={7}>TOP 7 Hari</option>
+                  <option value={14}>TOP 14 Hari</option>
+                  <option value={30}>TOP 30 Hari</option>
+                  {![0, 7, 14, 30].includes(editTopDays) && (
+                    <option value={editTopDays}>TOP {editTopDays} Hari</option>
+                  )}
+                </select>
               </div>
             </div>
 

@@ -97,8 +97,9 @@ export default function TransactionItemsTable({
 }: TransactionItemsTableProps) {
   // Quick Search state untuk menambah baris produk
   const [searchQuery, setSearchQuery] = useState('');
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const searchContainerRef = useRef<HTMLDivElement>(null);
+  const [openSearchPos, setOpenSearchPos] = useState<'top' | 'bottom' | null>(null);
+  const topSearchRef = useRef<HTMLDivElement>(null);
+  const bottomSearchRef = useRef<HTMLDivElement>(null);
   const qtyInputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const pendingFocusIdx = useRef<number | null>(null);
 
@@ -125,11 +126,14 @@ export default function TransactionItemsTable({
     return fuzzyFilterAndSort(sorted, searchQuery, (p) => [p.sku, p.name, p.category]);
   }, [inventoryProducts, searchQuery]);
 
-  // Click outside listener untuk search dropdown
+  // Click outside listener untuk search dropdown atas & bawah
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
-        setIsSearchOpen(false);
+      const target = e.target as Node;
+      const inTop = topSearchRef.current?.contains(target);
+      const inBottom = bottomSearchRef.current?.contains(target);
+      if (!inTop && !inBottom) {
+        setOpenSearchPos(null);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -170,7 +174,7 @@ export default function TransactionItemsTable({
     pendingFocusIdx.current = items.length;
     onChange([...items, newRow]);
     setSearchQuery('');
-    setIsSearchOpen(false);
+    setOpenSearchPos(null);
   };
 
   // Hapus baris dari tabel
@@ -296,111 +300,124 @@ export default function TransactionItemsTable({
     return items.reduce((sum, it) => sum + (Number(it.quantity || 0) * (Number(it.conversion_qty) || 1)), 0);
   }, [items]);
 
+  const renderSearchBar = (position: 'top' | 'bottom') => {
+    const isOpen = openSearchPos === position;
+    return (
+      <div ref={position === 'top' ? topSearchRef : bottomSearchRef} className="relative">
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onFocus={() => setOpenSearchPos(position)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setOpenSearchPos(position);
+              }}
+              placeholder={
+                position === 'bottom'
+                  ? 'Tambah produk lagi dari sini (cari ID SKU atau Nama Produk)...'
+                  : 'Cari ID Produk (SKU) atau Nama Produk untuk ditambahkan ke tabel...'
+              }
+              className="w-full pl-9 pr-8 py-2 text-xs font-medium bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="p-1 absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              >
+                <Trash2 className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Autocomplete Dropdown */}
+        {isOpen && (
+          <div
+            className={`absolute left-0 right-0 z-50 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 animate-in fade-in zoom-in-95 duration-100 p-1 ${
+              position === 'bottom' ? 'bottom-full mb-1.5' : 'top-full mt-1'
+            }`}
+          >
+            {searchResults.length === 0 ? (
+              <div className="p-4 text-center text-xs text-slate-400 italic">
+                Produk dengan SKU/Nama "{searchQuery}" tidak ditemukan.
+              </div>
+            ) : (
+              searchResults.map((prod) => (
+                <div
+                  key={prod.id}
+                  onClick={() => handleAddProduct(prod)}
+                  className="p-2.5 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer transition-colors flex items-center justify-between gap-3 text-xs"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                      <Package className="w-3.5 h-3.5" />
+                    </div>
+                    <div className="flex flex-col min-w-0">
+                      <div className="font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                        {prod.name}
+                      </div>
+                      <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                        <span className="font-bold text-emerald-600 dark:text-emerald-400">{prod.sku}</span>
+                      </div>
+                    </div>
+                    <span
+                      className={`px-3 py-1 text-xs font-extrabold rounded-full border shadow-2xs shrink-0 font-mono tracking-tight ${
+                        (prod.stock_base_unit || 0) > 0
+                          ? 'bg-amber-200 text-amber-950 border-amber-400 dark:bg-amber-500/25 dark:text-amber-200 dark:border-amber-500/50'
+                          : 'bg-rose-600 text-white border-rose-700 dark:bg-rose-600 dark:text-white dark:border-rose-500'
+                      }`}
+                    >
+                      Stok: {formatMultiUnitStock(prod.stock_base_unit || 0, prod.units, prod.base_unit)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 shrink-0 flex-wrap justify-end">
+                    {(prod.units && prod.units.length > 0) ? (
+                      [...prod.units]
+                        .sort((a: any, b: any) => (Number(a.conversion_qty) || 1) - (Number(b.conversion_qty) || 1))
+                        .map((u: any) => (
+                          <button
+                            key={u.id || u.unit_name}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleAddProduct(prod, u);
+                            }}
+                            className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shrink-0 shadow-2xs cursor-pointer"
+                          >
+                            + {u.unit_name}
+                          </button>
+                        ))
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleAddProduct(prod);
+                        }}
+                        className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shrink-0 shadow-2xs cursor-pointer"
+                      >
+                        + Tambah
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-3">
-      {/* Search Input Bar untuk Tambah Produk */}
-      {!disabled && (
-        <div ref={searchContainerRef} className="relative">
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onFocus={() => setIsSearchOpen(true)}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setIsSearchOpen(true);
-                }}
-                placeholder="Cari ID Produk (SKU) atau Nama Produk untuk ditambahkan ke tabel..."
-                className="w-full pl-9 pr-8 py-2 text-xs font-medium bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="p-1 absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                >
-                  <Trash2 className="w-3 h-3" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Autocomplete Dropdown */}
-          {isSearchOpen && (
-            <div className="absolute top-full left-0 right-0 mt-1 z-50 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 animate-in fade-in zoom-in-95 duration-100 p-1">
-              {searchResults.length === 0 ? (
-                <div className="p-4 text-center text-xs text-slate-400 italic">
-                  Produk dengan SKU/Nama "{searchQuery}" tidak ditemukan.
-                </div>
-              ) : (
-                searchResults.map((prod) => (
-                  <div
-                    key={prod.id}
-                    onClick={() => handleAddProduct(prod)}
-                    className="p-2.5 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer transition-colors flex items-center justify-between gap-3 text-xs"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                        <Package className="w-3.5 h-3.5" />
-                      </div>
-                      <div className="flex flex-col min-w-0">
-                        <div className="font-extrabold text-slate-900 dark:text-slate-100 truncate">
-                          {prod.name}
-                        </div>
-                        <div className="text-[10px] text-slate-400 font-mono mt-0.5">
-                          <span className="font-bold text-emerald-600 dark:text-emerald-400">{prod.sku}</span>
-                        </div>
-                      </div>
-                      <span
-                        className={`px-3 py-1 text-xs font-extrabold rounded-full border shadow-2xs shrink-0 font-mono tracking-tight ${
-                          (prod.stock_base_unit || 0) > 0
-                            ? 'bg-amber-200 text-amber-950 border-amber-400 dark:bg-amber-500/25 dark:text-amber-200 dark:border-amber-500/50'
-                            : 'bg-rose-600 text-white border-rose-700 dark:bg-rose-600 dark:text-white dark:border-rose-500'
-                        }`}
-                      >
-                        Stok: {formatMultiUnitStock(prod.stock_base_unit || 0, prod.units, prod.base_unit)}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2.5 shrink-0 flex-wrap justify-end">
-                      {(prod.units && prod.units.length > 0) ? (
-                        [...prod.units]
-                          .sort((a: any, b: any) => (Number(a.conversion_qty) || 1) - (Number(b.conversion_qty) || 1))
-                          .map((u: any) => (
-                            <button
-                              key={u.id || u.unit_name}
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleAddProduct(prod, u);
-                              }}
-                              className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shrink-0 shadow-2xs cursor-pointer"
-                            >
-                              + {u.unit_name}
-                            </button>
-                          ))
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleAddProduct(prod);
-                          }}
-                          className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shrink-0 shadow-2xs cursor-pointer"
-                        >
-                          + Tambah
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          )}
-        </div>
-      )}
+      {/* Search Input Bar Atas untuk Tambah Produk */}
+      {!disabled && renderSearchBar('top')}
 
       {/* Tabel Rincian Produk (Sesuai Poin 1.b) */}
       <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs bg-white dark:bg-slate-900">
@@ -580,6 +597,9 @@ export default function TransactionItemsTable({
           </table>
         </div>
       </div>
+
+      {/* Search Input Bar Bawah agar tidak perlu scroll ke atas saat item sudah banyak */}
+      {!disabled && items.length > 0 && renderSearchBar('bottom')}
     </div>
   );
 }
