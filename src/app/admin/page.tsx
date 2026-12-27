@@ -1121,8 +1121,8 @@ export default function AdminDashboardPage() {
 
       showToast(json.message || 'Faktur penjualan berhasil dibuat!', 'success');
       setIsAddSalesOrderModalOpen(false);
-      await loadOrders();
-      await loadInventoryAndAudit();
+      // Refresh daftar order secara paralel tanpa memblokir tombol simpan dengan reload seluruh master/inventory
+      void loadOrders();
     } catch (err: any) {
       showToast(err.message, 'error');
     } finally {

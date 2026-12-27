@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 
+export const preferredRegion = 'sin1';
+
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
@@ -61,37 +63,37 @@ export async function POST(req: NextRequest) {
 
     const supabase = createAdminClient();
 
-    // 0. Pastikan sales_id valid terhadap tabel profiles (cegah FK error jika sesi lama/admin)
-    let validSalesId = sales_id;
-    if (sales_id) {
-      const { data: pCheck } = await supabase.from('profiles').select('id').eq('id', sales_id).maybeSingle();
-      if (!pCheck) validSalesId = null;
-    }
+    const today = new Date().toISOString().split('T')[0];
+
+    // 0 & 1 & 3. Jalankan validasi sales_id, data toko, dan cek faktur jatuh tempo secara PARALEL
+    const [pCheckRes, storeRes, overdueRes] = await Promise.all([
+      sales_id
+        ? supabase.from('profiles').select('id').eq('id', sales_id).maybeSingle()
+        : Promise.resolve({ data: null }),
+      supabase.from('stores').select('id, name, is_locked').eq('id', store_id).single(),
+      supabase
+        .from('sales_invoices')
+        .select('id, invoice_no, due_date')
+        .eq('store_id', store_id)
+        .neq('payment_status', 'LUNAS')
+        .lt('due_date', today),
+    ]);
+
+    let validSalesId = pCheckRes.data ? sales_id : null;
     if (!validSalesId) {
-      const { data: defSales } = await supabase
+      const { data: defProfile } = await supabase
         .from('profiles')
         .select('id')
-        .eq('role', 'sales')
+        .order('role', { ascending: false }) // utamakan 'sales' jika ada
         .limit(1)
         .maybeSingle();
-      if (defSales) {
-        validSalesId = defSales.id;
-      } else {
-        const { data: defProfile } = await supabase.from('profiles').select('id').limit(1).maybeSingle();
-        validSalesId = defProfile?.id;
-      }
+      validSalesId = defProfile?.id || null;
     }
     if (!validSalesId) {
       return NextResponse.json({ error: 'Akun sales/admin belum tersedia di database.' }, { status: 400 });
     }
 
-    // 1. Cek status toko (Plafon Piutang & Double Order / Jatuh Tempo)
-    const { data: store, error: storeErr } = await supabase
-      .from('stores')
-      .select('*')
-      .eq('id', store_id)
-      .single();
-
+    const { data: store, error: storeErr } = storeRes;
     if (storeErr || !store) {
       return NextResponse.json({ error: 'Toko tidak ditemukan.' }, { status: 404 });
     }
@@ -102,15 +104,8 @@ export async function POST(req: NextRequest) {
       grandTotal += Number(item.total_price);
     }
 
-    // 3. Tentukan status pesanan:
-    // Cek apakah ada invoice belum lunas yang sudah lewat jatuh tempo
-    const today = new Date().toISOString().split('T')[0];
-    const { data: unpaidOverdue } = await supabase
-      .from('sales_invoices')
-      .select('id, invoice_no, due_date')
-      .eq('store_id', store_id)
-      .neq('payment_status', 'LUNAS')
-      .lt('due_date', today);
+    // 3. Tentukan status pesanan
+    const unpaidOverdue = overdueRes.data;
 
     let orderStatus = 'SUBMITTED';
     let holdReason = null;
@@ -175,21 +170,22 @@ export async function POST(req: NextRequest) {
       total_price: it.total_price,
     }));
 
-    const { error: itemsErr } = await supabase.from('sales_order_items').insert(orderItems);
+    // 6 & 7. Insert Order Items + Audit Trail secara PARALEL
+    const [{ error: itemsErr }] = await Promise.all([
+      supabase.from('sales_order_items').insert(orderItems),
+      supabase.from('audit_trails').insert({
+        user_id: validSalesId,
+        action_type: 'CREATE',
+        module: 'SALES_ORDER',
+        record_id: orderNo,
+        new_value: { order_no: orderNo, store_name: store.name, grand_total: grandTotal, status: orderStatus },
+        notes: `Sales membuat pesanan untuk ${store.name}`,
+      }),
+    ]);
 
     if (itemsErr) {
       return NextResponse.json({ error: itemsErr.message }, { status: 400 });
     }
-
-    // 7. Catat Audit Trail
-    await supabase.from('audit_trails').insert({
-      user_id: validSalesId,
-      action_type: 'CREATE',
-      module: 'SALES_ORDER',
-      record_id: orderNo,
-      new_value: { order_no: orderNo, store_name: store.name, grand_total: grandTotal, status: orderStatus },
-      notes: `Sales membuat pesanan untuk ${store.name}`,
-    });
 
     return NextResponse.json({ success: true, order, data: order });
   } catch (err: unknown) {
