@@ -25,6 +25,7 @@ interface SearchableStoreSelectProps {
   label?: string;
   required?: boolean;
   showCreditDetails?: boolean;
+  autoFocus?: boolean;
   className?: string;
 }
 
@@ -37,12 +38,23 @@ export default function SearchableStoreSelect({
   label,
   required = false,
   showCreditDetails = false,
+  autoFocus = false,
   className = '',
 }: SearchableStoreSelectProps) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(autoFocus);
   const [searchQuery, setSearchQuery] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!autoFocus) return;
+    setIsOpen(true);
+    setSearchQuery('');
+    const t = setTimeout(() => {
+      inputRef.current?.focus();
+    }, 60);
+    return () => clearTimeout(t);
+  }, [autoFocus]);
 
   // Cari toko terpilih berdasarkan id
   const selectedStore = useMemo(() => {
@@ -195,11 +207,16 @@ export default function SearchableStoreSelect({
                     }`}
                   >
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="font-extrabold truncate">{store.name}</span>
-                        {(store.code || store.zone_code) && (
+                        {store.code && (
                           <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
-                            {store.code || store.zone_code}
+                            {store.code}
+                          </span>
+                        )}
+                        {store.zone_code && (
+                          <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 shrink-0">
+                            {store.zone_code}
                           </span>
                         )}
                         {store.is_locked && (

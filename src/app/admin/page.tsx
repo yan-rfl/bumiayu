@@ -3665,6 +3665,7 @@ export default function AdminDashboardPage() {
                   <SearchableStoreSelect
                     stores={customerStoresList}
                     value={newSalesOrderForm.store_id}
+                    autoFocus={true}
                     onChange={(id) => {
                       const chosenStore = customerStoresList.find((s) => s.id === id);
                       const autoSales = chosenStore ? getDefaultSalesForStore(chosenStore) : newSalesOrderForm.sales_id;
