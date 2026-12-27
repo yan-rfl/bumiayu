@@ -203,7 +203,7 @@ export default function ContinuousFormInvoice({
               isA4 ? 'min-h-[10.5in] print:min-h-[10.5in]' : 'min-h-[5.0in] print:min-h-[4.75in]'
             }`}
             style={{
-              fontFamily: 'Courier New, Courier, monospace',
+              fontFamily: "'Lucida Console', 'Consolas', 'Courier New', Courier, monospace",
               fontSize: activeFontSize,
               pageBreakAfter: isLastPage ? 'auto' : 'always',
               breakAfter: isLastPage ? 'auto' : 'page',

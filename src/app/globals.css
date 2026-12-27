@@ -120,5 +120,8 @@ select::-ms-expand {
   .invoice-print-force-black * {
     color: #000000 !important;
     border-color: #000000 !important;
+    -webkit-font-smoothing: none !important;
+    font-smooth: never !important;
+    text-rendering: optimizeSpeed !important;
   }
 }
