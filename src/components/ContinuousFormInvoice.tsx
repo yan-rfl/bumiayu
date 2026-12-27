@@ -46,7 +46,7 @@ export interface InvoiceTemplateOptions {
   signerLeft?: string;
   signerRight?: string;
   itemsPerPage?: number;
-  fontSize?: '9px' | '10px' | '11px' | '12px';
+  fontSize?: '9px' | '10px' | '11px' | '12px' | '13px';
 }
 
 export interface ContinuousFormInvoiceProps {
@@ -148,7 +148,7 @@ export default function ContinuousFormInvoice({
   const capLastWithFooter = Math.max(rowBaseH * 3, usableH - simpleHeaderH - theadH - footerH);
 
   const getItemHeight = (it: InvoiceItem) => {
-    const wrapThreshold = fsPx <= 9 ? 46 : fsPx === 10 ? 42 : fsPx === 11 ? 38 : 34;
+    const wrapThreshold = fsPx <= 9 ? 46 : fsPx === 10 ? 42 : fsPx === 11 ? 38 : fsPx === 12 ? 34 : 30;
     const extraLines = (it.name || '').length > wrapThreshold ? 1 : 0;
     return rowBaseH + extraLines * lineH;
   };

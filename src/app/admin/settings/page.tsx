@@ -43,7 +43,7 @@ export interface InvoiceTemplateConfig {
   termsNotes: string;
   signerLeft: string;
   signerRight: string;
-  fontSize: '9px' | '10px' | '11px' | '12px';
+  fontSize: '9px' | '10px' | '11px' | '12px' | '13px';
 }
 
 export const DEFAULT_INVOICE_TEMPLATE: InvoiceTemplateConfig = {
@@ -706,6 +706,7 @@ export default function AdminSettingsPage() {
                       <option value="10px">Standar (10px) - Seimbang (Auto-Fit, Direkomendasikan)</option>
                       <option value="11px">Sedang (11px) - Lebih Jelas (Auto-Fit)</option>
                       <option value="12px">Besar (12px) - Mudah Dibaca (Auto-Fit)</option>
+                      <option value="13px">Ekstra Besar (13px) - Paling Tegas &amp; Tebal (Auto-Fit)</option>
                     </select>
                   </div>
 
