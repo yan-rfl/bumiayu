@@ -68,10 +68,13 @@ export async function POST(req: NextRequest) {
 
     const today = new Date().toISOString().split('T')[0];
 
-    // 0 & 1 & 3. Jalankan validasi sales_id, data toko, dan cek faktur jatuh tempo secara PARALEL
-    const [pCheckRes, storeRes, overdueRes] = await Promise.all([
+    // 0 & 1 & 3. Jalankan validasi sales_id, admin_id, data toko, dan cek faktur jatuh tempo secara PARALEL
+    const [pCheckRes, adminCheckRes, storeRes, overdueRes] = await Promise.all([
       sales_id
         ? supabase.from('profiles').select('id').eq('id', sales_id).maybeSingle()
+        : Promise.resolve({ data: null }),
+      admin_id && admin_id !== sales_id
+        ? supabase.from('profiles').select('id').eq('id', admin_id).maybeSingle()
         : Promise.resolve({ data: null }),
       supabase.from('stores').select('id, name, is_locked, current_debt').eq('id', store_id).single(),
       supabase
@@ -95,6 +98,11 @@ export async function POST(req: NextRequest) {
     if (!validSalesId) {
       return NextResponse.json({ error: 'Akun sales/admin belum tersedia di database.' }, { status: 400 });
     }
+
+    const validAdminId =
+      adminCheckRes.data?.id ||
+      (admin_id === sales_id && pCheckRes.data ? validSalesId : null) ||
+      validSalesId;
 
     const { data: store, error: storeErr } = storeRes;
     if (storeErr || !store) {
@@ -153,7 +161,7 @@ export async function POST(req: NextRequest) {
         admin_notes: encodedAdminNotes,
         ...(isAutoApprove
           ? {
-              approved_by: admin_id || validSalesId,
+              approved_by: validAdminId,
               approved_at: new Date().toISOString(),
             }
           : {}),
@@ -231,7 +239,7 @@ export async function POST(req: NextRequest) {
           printed_count: 0,
         }),
         supabase.from('audit_trails').insert({
-          user_id: admin_id || validSalesId,
+          user_id: validAdminId,
           action_type: 'APPROVE',
           module: 'SALES_ORDER',
           record_id: orderNo,
