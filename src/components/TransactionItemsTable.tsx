@@ -416,9 +416,6 @@ export default function TransactionItemsTable({
 
   return (
     <div className="space-y-3">
-      {/* Search Input Bar Atas untuk Tambah Produk */}
-      {!disabled && renderSearchBar('top')}
-
       {/* Tabel Rincian Produk (Sesuai Poin 1.b) */}
       <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs bg-white dark:bg-slate-900">
         <div className="overflow-x-auto">
@@ -440,7 +437,7 @@ export default function TransactionItemsTable({
               {items.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-xs text-slate-400 italic">
-                    Belum ada baris produk. Gunakan pencarian di atas untuk menambahkan produk ke tabel.
+                    Belum ada baris produk. Gunakan pencarian di bawah untuk menambahkan produk ke tabel.
                   </td>
                 </tr>
               ) : (
@@ -598,8 +595,8 @@ export default function TransactionItemsTable({
         </div>
       </div>
 
-      {/* Search Input Bar Bawah agar tidak perlu scroll ke atas saat item sudah banyak */}
-      {!disabled && items.length > 0 && renderSearchBar('bottom')}
+      {/* Search Input Bar Bawah (selalu tersedia di bawah tabel, baik saat kosong maupun banyak item) */}
+      {!disabled && renderSearchBar('bottom')}
     </div>
   );
 }
