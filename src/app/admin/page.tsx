@@ -110,6 +110,8 @@ export default function AdminDashboardPage() {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [invoiceTypeFilter, setInvoiceTypeFilter] = useState<'ALL' | 'SALES' | 'PURCHASE'>('ALL');
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
+  const [todayDateStr, setTodayDateStr] = useState('');
+  const [orderDateFilter, setOrderDateFilter] = useState('');
 
   // Performa Sales State (Filter Durasi Tanggal)
   const [perfStartDate, setPerfStartDate] = useState('');
@@ -117,8 +119,11 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     const now = new Date();
+    const todayIso = now.toISOString().split('T')[0];
+    setTodayDateStr(todayIso);
+    setOrderDateFilter(todayIso);
     setPerfStartDate(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`);
-    setPerfEndDate(now.toISOString().split('T')[0]);
+    setPerfEndDate(todayIso);
   }, []);
   const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
   const [masterStoresList, setMasterStoresList] = useState<any[]>([]);
@@ -1472,6 +1477,11 @@ export default function AdminDashboardPage() {
     if (invoiceTypeFilter === 'PURCHASE' && !isPurchase) return false;
     if (!matchesStatus) return false;
 
+    if (orderDateFilter) {
+      const oDate = (o.order_date || '').split('T')[0];
+      if (oDate !== orderDateFilter) return false;
+    }
+
     if (orderSearchQuery.trim()) {
       const score = fuzzyScore(orderSearchQuery, [
         o.order_no,
@@ -1742,6 +1752,36 @@ export default function AdminDashboardPage() {
                       </select>
                       <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 pointer-events-none" />
                     </div>
+                  </div>
+
+                  {/* Filter Tanggal Order (Default: Hari Ini) */}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-semibold text-slate-500 flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5" /> Tanggal:
+                    </span>
+                    <DateDropdownPicker value={orderDateFilter} onChange={setOrderDateFilter} />
+                    <button
+                      type="button"
+                      onClick={() => setOrderDateFilter(todayDateStr || new Date().toISOString().split('T')[0])}
+                      className={`px-2.5 py-1.5 text-xs font-bold rounded-xl border transition-all cursor-pointer ${
+                        todayDateStr && orderDateFilter === todayDateStr
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      Hari Ini
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOrderDateFilter('')}
+                      className={`px-2.5 py-1.5 text-xs font-bold rounded-xl border transition-all cursor-pointer ${
+                        !orderDateFilter
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      Semua
+                    </button>
                   </div>
                 </div>
 

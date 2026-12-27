@@ -38,12 +38,7 @@ export default function DateDropdownPicker({
   // Parse current value
   const [yearStr, monthStr, dayStr] = useMemo(() => {
     if (!value || !value.includes('-')) {
-      const now = new Date();
-      return [
-        String(now.getFullYear()),
-        String(now.getMonth() + 1).padStart(2, '0'),
-        String(now.getDate()).padStart(2, '0'),
-      ];
+      return ['2026', '01', '01'];
     }
     const parts = value.split('-');
     return [parts[0], parts[1], parts[2]];
