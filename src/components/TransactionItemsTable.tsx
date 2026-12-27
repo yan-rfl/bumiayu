@@ -339,15 +339,26 @@ export default function TransactionItemsTable({
                   <div
                     key={prod.id}
                     onClick={() => handleAddProduct(prod)}
-                    className="p-2.5 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer transition-colors grid grid-cols-1 sm:grid-cols-12 items-center gap-2.5 text-xs"
+                    className="p-2.5 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer transition-colors flex items-center justify-between gap-3 text-xs"
                   >
-                    <div className="sm:col-span-5 flex items-center gap-2.5 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
                         <Package className="w-3.5 h-3.5" />
                       </div>
                       <div className="min-w-0">
-                        <div className="font-extrabold text-slate-900 dark:text-slate-100 truncate">
-                          {prod.name}
+                        <div className="flex items-center gap-3 flex-wrap">
+                          <span className="font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                            {prod.name}
+                          </span>
+                          <span
+                            className={`px-3 py-1 text-xs font-extrabold rounded-full border shadow-2xs shrink-0 font-mono tracking-tight ${
+                              (prod.stock_base_unit || 0) > 0
+                                ? 'bg-amber-200 text-amber-950 border-amber-400 dark:bg-amber-500/25 dark:text-amber-200 dark:border-amber-500/50'
+                                : 'bg-rose-600 text-white border-rose-700 dark:bg-rose-600 dark:text-white dark:border-rose-500'
+                            }`}
+                          >
+                            Stok: {formatMultiUnitStock(prod.stock_base_unit || 0, prod.units, prod.base_unit)}
+                          </span>
                         </div>
                         <div className="text-[10px] text-slate-400 font-mono mt-0.5">
                           <span className="font-bold text-emerald-600 dark:text-emerald-400">{prod.sku}</span>
@@ -355,19 +366,7 @@ export default function TransactionItemsTable({
                       </div>
                     </div>
 
-                    <div className="sm:col-span-4 flex sm:justify-center">
-                      <span
-                        className={`px-3 py-1 text-xs font-extrabold rounded-full border shadow-2xs shrink-0 font-mono tracking-tight ${
-                          (prod.stock_base_unit || 0) > 0
-                            ? 'bg-amber-200 text-amber-950 border-amber-400 dark:bg-amber-500/25 dark:text-amber-200 dark:border-amber-500/50'
-                            : 'bg-rose-600 text-white border-rose-700 dark:bg-rose-600 dark:text-white dark:border-rose-500'
-                        }`}
-                      >
-                        Stok: {formatMultiUnitStock(prod.stock_base_unit || 0, prod.units, prod.base_unit)}
-                      </span>
-                    </div>
-
-                    <div className="sm:col-span-3 flex items-center gap-2.5 shrink-0 flex-wrap sm:justify-end">
+                    <div className="flex items-center gap-2.5 shrink-0 flex-wrap justify-end">
                       {(prod.units && prod.units.length > 0) ? (
                         [...prod.units]
                           .sort((a: any, b: any) => (Number(a.conversion_qty) || 1) - (Number(b.conversion_qty) || 1))
