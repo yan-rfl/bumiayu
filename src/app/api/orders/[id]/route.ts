@@ -9,7 +9,7 @@ export async function PATCH(
   try {
     const { id } = await context.params;
     const body = await req.json();
-    const { action, admin_id, items, admin_notes, bypass_token, top_days } = body;
+    const { action, admin_id, items, admin_notes, bypass_token, top_days, sales_id } = body;
 
     const supabase = createAdminClient();
 
@@ -96,16 +96,21 @@ export async function PATCH(
       const rawNotes = (admin_notes || '').replace(/\[TOP:\d+\]\s*/g, '').trim() || 'Pesanan diperbarui / disesuaikan.';
       const preservedAdminNotes = `[TOP:${newTopDays}] ${rawNotes}`;
 
-      // Update total SO dan flag edited
+      // Update total SO, flag edited, dan sales_id jika diganti
+      const orderUpdatePayload: Record<string, any> = {
+        subtotal: newGrandTotal,
+        grand_total: newGrandTotal,
+        is_edited_by_admin: true,
+        admin_notes: preservedAdminNotes,
+        updated_at: new Date().toISOString(),
+      };
+      if (sales_id) {
+        orderUpdatePayload.sales_id = sales_id;
+      }
+
       await supabase
         .from('sales_orders')
-        .update({
-          subtotal: newGrandTotal,
-          grand_total: newGrandTotal,
-          is_edited_by_admin: true,
-          admin_notes: preservedAdminNotes,
-          updated_at: new Date().toISOString(),
-        })
+        .update(orderUpdatePayload)
         .eq('id', id);
 
       const computeDueDate = (baseDateStr?: string | null) => {
@@ -164,6 +169,7 @@ export async function PATCH(
               remaining_balance: newRemaining,
               payment_status: newPayStatus,
               due_date: computeDueDate(existingInv.invoice_date || order.order_date),
+              ...(sales_id ? { sales_id } : {}),
               updated_at: new Date().toISOString(),
             })
             .eq('id', existingInv.id);
@@ -188,6 +194,7 @@ export async function PATCH(
             total_amount: newGrandTotal,
             remaining_balance: newGrandTotal,
             due_date: computeDueDate(order.order_date),
+            ...(sales_id ? { sales_id } : {}),
             updated_at: new Date().toISOString(),
           })
           .eq('sales_order_id', id);

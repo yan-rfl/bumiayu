@@ -168,6 +168,7 @@ export default function AdminDashboardPage() {
   const [editingOrder, setEditingOrder] = useState<any | null>(null);
   const [editItems, setEditItems] = useState<TransactionItemRow[]>([]);
   const [editTopDays, setEditTopDays] = useState<number>(0);
+  const [editSalesId, setEditSalesId] = useState<string>('');
   const [adminNotes, setAdminNotes] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
   const [selectedAddProductId, setSelectedAddProductId] = useState('');
@@ -1088,6 +1089,7 @@ export default function AdminDashboardPage() {
     );
     const topMatch = typeof order.admin_notes === 'string' ? order.admin_notes.match(/\[TOP:(\d+)\]/) : null;
     setEditTopDays(topMatch ? Number(topMatch[1]) : 0);
+    setEditSalesId(order.sales_id || '');
     setAdminNotes((order.admin_notes || '').replace(/\[TOP:\d+\]\s*/g, '').trim());
   };
 
@@ -1207,6 +1209,7 @@ export default function AdminDashboardPage() {
           items: editItems,
           admin_notes: adminNotes,
           top_days: editTopDays,
+          sales_id: editSalesId || undefined,
         }),
       });
 
@@ -3514,9 +3517,32 @@ export default function AdminDashboardPage() {
                 <span className="text-[10px] text-slate-500 block truncate">{editingOrder.store?.address || '-'}</span>
               </div>
               <div>
-                <span className="text-[11px] text-slate-400 block font-semibold">Sales Penanggung Jawab:</span>
-                <span className="font-bold text-slate-900 dark:text-slate-100">{editingOrder.sales?.full_name || 'Admin'}</span>
-                <span className="text-[10px] text-slate-500 block font-mono">Tgl: {formatDateDDMMYYYY(editingOrder.order_date)}</span>
+                <span className="text-[11px] text-slate-400 block font-semibold mb-1">Sales Penanggung Jawab:</span>
+                <select
+                  value={editSalesId}
+                  onChange={(e) => setEditSalesId(e.target.value)}
+                  disabled={savingEdit}
+                  className="w-full px-2.5 py-1.5 text-xs font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+                >
+                  {salesList.map((s: any) => (
+                    <option key={s.id} value={s.id}>
+                      {s.full_name} ({s.username})
+                    </option>
+                  ))}
+                  {adminUser && !salesList.some((s: any) => s.id === adminUser.id) && (
+                    <option value={adminUser.id}>
+                      {adminUser.full_name || 'Admin'} ({adminUser.username || 'admin'})
+                    </option>
+                  )}
+                  {editSalesId &&
+                    !salesList.some((s: any) => s.id === editSalesId) &&
+                    adminUser?.id !== editSalesId && (
+                      <option value={editSalesId}>
+                        {editingOrder.sales?.full_name || 'Sales Terpilih'}
+                      </option>
+                    )}
+                </select>
+                <span className="text-[10px] text-slate-500 block font-mono mt-1">Tgl: {formatDateDDMMYYYY(editingOrder.order_date)}</span>
               </div>
               <div>
                 <span className="text-[11px] text-slate-400 block font-semibold mb-1">Durasi Jatuh Tempo / TOP:</span>
