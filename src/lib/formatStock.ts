@@ -4,8 +4,8 @@ export interface StockUnitOption {
 }
 
 /**
- * Format stock in base units into largest unit + smallest unit
- * e.g., 58 PCS (with KTN=24) -> "2 KTN + 10 PCS"
+ * Format stock in base units into "[ratio largest] / [total smallest]"
+ * e.g., 21 PCS (with KTN=12) -> "1,75 KTN / 21 PCS"
  */
 export function formatMultiUnitStock(
   stockBase: number,
@@ -29,14 +29,10 @@ export function formatMultiUnitStock(
   }
 
   const conv = Number(largest.conversion_qty);
-  const whole = Math.floor(qty / conv);
-  const rem = qty % conv;
+  const ratio = qty / conv;
+  const ratioStr = Number.isInteger(ratio)
+    ? ratio.toLocaleString('id-ID')
+    : ratio.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  if (whole <= 0) {
-    return `${qty.toLocaleString('id-ID')} ${smallestUnit}`;
-  }
-  if (rem === 0) {
-    return `${whole.toLocaleString('id-ID')} ${largest.unit_name} (${qty.toLocaleString('id-ID')} ${smallestUnit})`;
-  }
-  return `${whole.toLocaleString('id-ID')} ${largest.unit_name} + ${rem.toLocaleString('id-ID')} ${smallestUnit}`;
+  return `${ratioStr} ${largest.unit_name} / ${qty.toLocaleString('id-ID')} ${smallestUnit}`;
 }

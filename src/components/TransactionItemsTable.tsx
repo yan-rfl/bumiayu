@@ -34,11 +34,13 @@ function QtyInput({
   min,
   disabled,
   onChange,
+  inputRef,
 }: {
   value: number;
   min: number;
   disabled?: boolean;
   onChange: (val: number) => void;
+  inputRef?: (el: HTMLInputElement | null) => void;
 }) {
   const [draft, setDraft] = useState<string>(String(value));
   const [focused, setFocused] = useState(false);
@@ -51,6 +53,7 @@ function QtyInput({
 
   return (
     <input
+      ref={inputRef}
       type="number"
       min={min}
       value={draft}
@@ -96,6 +99,22 @@ export default function TransactionItemsTable({
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const searchContainerRef = useRef<HTMLDivElement>(null);
+  const qtyInputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const pendingFocusIdx = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (pendingFocusIdx.current !== null) {
+      const targetIdx = pendingFocusIdx.current;
+      pendingFocusIdx.current = null;
+      requestAnimationFrame(() => {
+        const el = qtyInputRefs.current[targetIdx];
+        if (el) {
+          el.focus();
+          el.select();
+        }
+      });
+    }
+  }, [items.length]);
 
   // Filter & urutkan produk A-Z berdasarkan Nama, tampilkan seluruh item saat dropdown dibuka
   const searchResults = useMemo(() => {
@@ -148,6 +167,7 @@ export default function TransactionItemsTable({
       total_price: defaultPrice * 1,
     };
 
+    pendingFocusIdx.current = items.length;
     onChange([...items, newRow]);
     setSearchQuery('');
     setIsSearchOpen(false);
@@ -325,14 +345,23 @@ export default function TransactionItemsTable({
                       <div className="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
                         <Package className="w-3.5 h-3.5" />
                       </div>
-                      <div className="truncate">
-                        <div className="font-extrabold text-slate-900 dark:text-slate-100 truncate">
-                          {prod.name}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                            {prod.name}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 text-[10px] font-bold rounded-full border shrink-0 font-mono ${
+                              (prod.stock_base_unit || 0) > 0
+                                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                : 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                            }`}
+                          >
+                            Stok [{formatMultiUnitStock(prod.stock_base_unit || 0, prod.units, prod.base_unit)}]
+                          </span>
                         </div>
-                        <div className="flex items-center gap-2 text-[10px] text-slate-400 font-mono">
+                        <div className="text-[10px] text-slate-400 font-mono mt-0.5">
                           <span className="font-bold text-emerald-600 dark:text-emerald-400">{prod.sku}</span>
-                          <span>•</span>
-                          <span>Stok: {formatMultiUnitStock(prod.stock_base_unit || 0, prod.units, prod.base_unit)}</span>
                         </div>
                       </div>
                     </div>
@@ -462,6 +491,9 @@ export default function TransactionItemsTable({
                             value={row.quantity}
                             min={allowZeroQty ? 0 : 1}
                             disabled={disabled}
+                            inputRef={(el) => {
+                              qtyInputRefs.current[idx] = el;
+                            }}
                             onChange={(val) => handleChangeQty(idx, val)}
                           />
 
