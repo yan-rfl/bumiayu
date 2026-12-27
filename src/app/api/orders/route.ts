@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { getNextMonthlyDocNo } from '@/lib/sequenceNumber';
 
 export const preferredRegion = 'sin1';
 
@@ -129,11 +130,6 @@ export async function POST(req: NextRequest) {
       holdReason = `Terdapat faktur lewat jatuh tempo (${unpaidOverdue.map((i) => i.invoice_no).join(', ')}).`;
     }
 
-    // 4. Generate Nomor Pesanan SO-YYYYMMDD-XXXX
-    const dateStr = today.replace(/-/g, '');
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-    const orderNo = `SO-${dateStr}-${randomSuffix}`;
-
     const orderTopDays = Math.max(0, Number(top_days ?? 0) || 0);
     const cleanNotes = (notes || '').trim();
     const encodedAdminNotes = `[TOP:${orderTopDays}]${cleanNotes ? ' ' + cleanNotes : ''}`;
@@ -145,32 +141,41 @@ export async function POST(req: NextRequest) {
       holdReason = null;
     }
 
-    // 5. Insert Sales Order
-    const { data: order, error: orderErr } = await supabase
-      .from('sales_orders')
-      .insert({
-        order_no: orderNo,
-        store_id,
-        sales_id: validSalesId,
-        order_date: finalOrderDate,
-        delivery_date: delivery_date || finalOrderDate,
-        status: orderStatus,
-        hold_reason: holdReason,
-        subtotal: grandTotal,
-        grand_total: grandTotal,
-        admin_notes: encodedAdminNotes,
-        ...(isAutoApprove
-          ? {
-              approved_by: validAdminId,
-              approved_at: new Date().toISOString(),
-            }
-          : {}),
-      })
-      .select()
-      .single();
+    // 4 & 5. Generate Nomor Pesanan Urut Bulanan (SO-YYYYMM-0001) & Insert Sales Order (dengan retry jika bentrok bersamaan)
+    let order: any = null;
+    let orderErr: any = null;
+    let orderNo = '';
+    for (let attempt = 0; attempt < 5; attempt++) {
+      orderNo = await getNextMonthlyDocNo(supabase, 'sales_orders', 'order_no', 'SO', finalOrderDate, attempt);
+      const res = await supabase
+        .from('sales_orders')
+        .insert({
+          order_no: orderNo,
+          store_id,
+          sales_id: validSalesId,
+          order_date: finalOrderDate,
+          delivery_date: delivery_date || finalOrderDate,
+          status: orderStatus,
+          hold_reason: holdReason,
+          subtotal: grandTotal,
+          grand_total: grandTotal,
+          admin_notes: encodedAdminNotes,
+          ...(isAutoApprove
+            ? {
+                approved_by: validAdminId,
+                approved_at: new Date().toISOString(),
+              }
+            : {}),
+        })
+        .select()
+        .single();
+      order = res.data;
+      orderErr = res.error;
+      if (!orderErr || orderErr.code !== '23505') break;
+    }
 
-    if (orderErr) {
-      return NextResponse.json({ error: orderErr.message }, { status: 400 });
+    if (orderErr || !order) {
+      return NextResponse.json({ error: orderErr?.message || 'Gagal menyimpan pesanan.' }, { status: 400 });
     }
 
     // 6. Insert Order Items
@@ -195,7 +200,7 @@ export async function POST(req: NextRequest) {
     }));
 
     if (isAutoApprove) {
-      const invoiceNo = `INV-${dateStr}-${randomSuffix}`;
+      const invoiceNo = await getNextMonthlyDocNo(supabase, 'sales_invoices', 'invoice_no', 'INV', finalOrderDate);
       const dueDateObj = new Date(finalOrderDate);
       dueDateObj.setDate(dueDateObj.getDate() + orderTopDays);
       const dueDate = dueDateObj.toISOString().split('T')[0];

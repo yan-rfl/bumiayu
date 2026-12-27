@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { getNextMonthlyDocNo } from '@/lib/sequenceNumber';
 
 // POST: Buat Faktur Pembelian (Stok Masuk)
 // Akan menambah stok fisik di gudang, mencatat faktur pembelian PO, dan mencatat beban modal keluar.
@@ -20,8 +21,6 @@ export async function POST(req: NextRequest) {
 
     const supabase = createAdminClient();
     const today = purchase_date || new Date().toISOString().split('T')[0];
-    const dateStr = today.replace(/-/g, '');
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
 
     // 1. Ambil data Toko / Supplier
     const { data: store, error: storeErr } = await supabase
@@ -34,9 +33,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Toko asal pembelian tidak ditemukan.' }, { status: 404 });
     }
 
-    // 2. Generate No. PO & No. Faktur Pembelian
-    const orderNo = `PO-${dateStr}-${randomSuffix}`;
-    const invoiceNo = `PUR-${dateStr}-${randomSuffix}`;
+    // 2. Generate No. PO Urut Bulanan (PO-YYYYMM-0001) & No. Faktur Pembelian
+    const orderNo = await getNextMonthlyDocNo(supabase, 'sales_orders', 'order_no', 'PO', today);
+    const invoiceNo = orderNo.replace(/^PO-/, 'PUR-');
 
     const grandTotal = items.reduce((sum: number, it: any) => sum + Number(it.total_price || 0), 0);
 
@@ -161,7 +160,7 @@ export async function POST(req: NextRequest) {
     });
 
     // 6. Catat Beban Modal Keluar di operational_expenses
-    const expenseNo = `EXP-${dateStr}-${randomSuffix}`;
+    const expenseNo = orderNo.replace(/^PO-/, 'EXP-');
     await supabase.from('operational_expenses').insert({
       expense_no: expenseNo,
       category: 'OPERASIONAL_LAINNYA',

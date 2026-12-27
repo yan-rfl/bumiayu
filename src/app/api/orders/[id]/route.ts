@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { getNextMonthlyDocNo } from '@/lib/sequenceNumber';
 
 export async function PATCH(
   req: NextRequest,
@@ -240,10 +241,14 @@ export async function PATCH(
           });
       }
 
-      // 2. Generate Nomor Faktur INV-YYYYMMDD-XXXX
-      const dateStr = today.replace(/-/g, '');
-      const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-      const invoiceNo = `INV-${dateStr}-${randomSuffix}`;
+      // 2. Generate Nomor Faktur Urut Bulanan INV-YYYYMM-0001
+      const invoiceNo = await getNextMonthlyDocNo(
+        supabase,
+        'sales_invoices',
+        'invoice_no',
+        'INV',
+        order.order_date || today
+      );
 
       // 3. Tentukan jatuh tempo berdasarkan TOP pesanan (default 0 = Tunai/Cash)
       const topMatch = typeof order.admin_notes === 'string' ? order.admin_notes.match(/\[TOP:(\d+)\]/) : null;
