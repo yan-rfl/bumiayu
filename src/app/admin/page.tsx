@@ -1135,15 +1135,18 @@ export default function AdminDashboardPage() {
           top_days: newSalesOrderForm.top_days,
           items: newSalesOrderForm.items,
           notes: newSalesOrderForm.notes,
+          auto_approve: true,
+          admin_id: adminUser?.id,
         }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Gagal menyimpan faktur penjualan.');
 
-      showToast(json.message || 'Faktur penjualan berhasil dibuat!', 'success');
+      showToast(json.message || 'Faktur penjualan berhasil disimpan & di-approve!', 'success');
       setIsAddSalesOrderModalOpen(false);
-      // Refresh daftar order secara paralel tanpa memblokir tombol simpan dengan reload seluruh master/inventory
+      // Refresh daftar order & stok di latar belakang tanpa memblokir UI
       void loadOrders();
+      void loadInventoryAndAudit();
     } catch (err: any) {
       showToast(err.message, 'error');
     } finally {
@@ -3782,7 +3785,7 @@ export default function AdminDashboardPage() {
                   className="px-4 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl shadow-xs flex items-center gap-1.5 disabled:opacity-50"
                 >
                   <Save className="w-3.5 h-3.5" />
-                  {savingSalesOrder ? 'Menyimpan...' : 'Simpan Faktur Penjualan'}
+                  {savingSalesOrder ? 'Menyimpan & Approve...' : 'Simpan & Approve'}
                 </button>
               </div>
             </form>

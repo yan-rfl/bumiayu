@@ -51,10 +51,13 @@ export async function POST(req: NextRequest) {
     const {
       store_id,
       sales_id,
+      order_date,
       delivery_date,
       items, // array of { product_id, product_unit_id, unit_name, quantity, conversion_qty, unit_price, total_price }
       notes,
       top_days,
+      auto_approve,
+      admin_id,
     } = body;
 
     if (!store_id || !sales_id || !items || items.length === 0) {
@@ -70,7 +73,7 @@ export async function POST(req: NextRequest) {
       sales_id
         ? supabase.from('profiles').select('id').eq('id', sales_id).maybeSingle()
         : Promise.resolve({ data: null }),
-      supabase.from('stores').select('id, name, is_locked').eq('id', store_id).single(),
+      supabase.from('stores').select('id, name, is_locked, current_debt').eq('id', store_id).single(),
       supabase
         .from('sales_invoices')
         .select('id, invoice_no, due_date')
@@ -127,6 +130,13 @@ export async function POST(req: NextRequest) {
     const cleanNotes = (notes || '').trim();
     const encodedAdminNotes = `[TOP:${orderTopDays}]${cleanNotes ? ' ' + cleanNotes : ''}`;
 
+    const finalOrderDate = order_date || today;
+    const isAutoApprove = Boolean(auto_approve);
+    if (isAutoApprove) {
+      orderStatus = 'APPROVED';
+      holdReason = null;
+    }
+
     // 5. Insert Sales Order
     const { data: order, error: orderErr } = await supabase
       .from('sales_orders')
@@ -134,13 +144,19 @@ export async function POST(req: NextRequest) {
         order_no: orderNo,
         store_id,
         sales_id: validSalesId,
-        order_date: today,
-        delivery_date: delivery_date || today,
+        order_date: finalOrderDate,
+        delivery_date: delivery_date || finalOrderDate,
         status: orderStatus,
         hold_reason: holdReason,
         subtotal: grandTotal,
         grand_total: grandTotal,
         admin_notes: encodedAdminNotes,
+        ...(isAutoApprove
+          ? {
+              approved_by: admin_id || validSalesId,
+              approved_at: new Date().toISOString(),
+            }
+          : {}),
       })
       .select()
       .single();
@@ -169,6 +185,83 @@ export async function POST(req: NextRequest) {
       unit_price: it.unit_price,
       total_price: it.total_price,
     }));
+
+    if (isAutoApprove) {
+      const invoiceNo = `INV-${dateStr}-${randomSuffix}`;
+      const dueDateObj = new Date(finalOrderDate);
+      dueDateObj.setDate(dueDateObj.getDate() + orderTopDays);
+      const dueDate = dueDateObj.toISOString().split('T')[0];
+
+      // Hitung pengurangan stok per product_id
+      const neededByProduct: Record<string, number> = {};
+      for (const it of items) {
+        const pid = it.product_id;
+        neededByProduct[pid] = (neededByProduct[pid] || 0) + Number(it.quantity || 0) * Number(it.conversion_qty || 1);
+      }
+      const productIds = Object.keys(neededByProduct);
+
+      const { data: stockRows } = await supabase
+        .from('inventory_stocks')
+        .select('product_id, stock_base_unit')
+        .in('product_id', productIds);
+
+      const stockMap = Object.fromEntries(
+        (stockRows || []).map((s: { product_id: string; stock_base_unit: number }) => [s.product_id, Number(s.stock_base_unit || 0)])
+      );
+      const nowIso = new Date().toISOString();
+      const stockUpserts = productIds.map((pid) => ({
+        product_id: pid,
+        stock_base_unit: Math.max(0, (stockMap[pid] || 0) - neededByProduct[pid]),
+        updated_at: nowIso,
+      }));
+
+      const parallelOps: PromiseLike<any>[] = [
+        supabase.from('sales_order_items').insert(orderItems),
+        supabase.from('inventory_stocks').upsert(stockUpserts),
+        supabase.from('sales_invoices').insert({
+          invoice_no: invoiceNo,
+          sales_order_id: order.id,
+          store_id,
+          sales_id: validSalesId,
+          invoice_date: finalOrderDate,
+          due_date: dueDate,
+          total_amount: grandTotal,
+          remaining_balance: grandTotal,
+          payment_status: 'BELUM_LUNAS',
+          printed_count: 0,
+        }),
+        supabase.from('audit_trails').insert({
+          user_id: admin_id || validSalesId,
+          action_type: 'APPROVE',
+          module: 'SALES_ORDER',
+          record_id: orderNo,
+          new_value: { order_no: orderNo, invoice_no: invoiceNo, store_name: store.name, grand_total: grandTotal, status: 'APPROVED' },
+          notes: `Admin membuat & menyetujui faktur ${orderNo} (${invoiceNo}) untuk ${store.name}`,
+        }),
+      ];
+
+      if (orderTopDays > 0) {
+        const newDebt = Number(store.current_debt || 0) + grandTotal;
+        parallelOps.push(
+          supabase.from('stores').update({ current_debt: newDebt }).eq('id', store_id)
+        );
+      }
+
+      const [itemsRes, , invRes] = await Promise.all(parallelOps);
+      if (itemsRes?.error) {
+        return NextResponse.json({ error: itemsRes.error.message }, { status: 400 });
+      }
+      if (invRes?.error) {
+        return NextResponse.json({ error: invRes.error.message }, { status: 400 });
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: `Faktur ${orderNo} berhasil disimpan & di-approve!`,
+        order,
+        data: order,
+      });
+    }
 
     // 6 & 7. Insert Order Items + Audit Trail secara PARALEL
     const [{ error: itemsErr }] = await Promise.all([
