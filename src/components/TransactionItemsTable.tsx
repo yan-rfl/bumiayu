@@ -61,11 +61,10 @@ export default function TransactionItemsTable({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Tambah produk ke tabel
-  const handleAddProduct = (prod: any) => {
-    // Ambil unit pertama atau KTN
+  // Tambah produk ke tabel (opsional: langsung pilih satuan tertentu)
+  const handleAddProduct = (prod: any, selectedUnit?: any) => {
     const units = prod.units || [];
-    const defaultUnit = units.find((u: any) => u.unit_name === 'KTN') || units[0] || {
+    const defaultUnit = selectedUnit || units.find((u: any) => u.unit_name === 'KTN') || units[0] || {
       unit_name: 'KTN',
       conversion_qty: 24,
       purchase_price: 60000,
@@ -278,12 +277,36 @@ export default function TransactionItemsTable({
                         </div>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shrink-0 shadow-2xs"
-                    >
-                      + Tambah
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                      {(prod.units && prod.units.length > 0) ? (
+                        [...prod.units]
+                          .sort((a: any, b: any) => (Number(a.conversion_qty) || 1) - (Number(b.conversion_qty) || 1))
+                          .map((u: any) => (
+                            <button
+                              key={u.id || u.unit_name}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleAddProduct(prod, u);
+                              }}
+                              className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shrink-0 shadow-2xs cursor-pointer"
+                            >
+                              + {u.unit_name}
+                            </button>
+                          ))
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleAddProduct(prod);
+                          }}
+                          className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shrink-0 shadow-2xs cursor-pointer"
+                        >
+                          + Tambah
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))
               )}
