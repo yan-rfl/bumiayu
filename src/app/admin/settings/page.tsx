@@ -947,6 +947,7 @@ export default function AdminSettingsPage() {
                     orderNo="SO-202611-0089"
                     storeName="HANANIA MART"
                     storeAddress="DEPAN SD PULO KULON"
+                    storeZone="PURWODADI"
                     salesName="RT"
                     orderDate="17/11/2026 17.02.50"
                     dueDate="17/11/2026"

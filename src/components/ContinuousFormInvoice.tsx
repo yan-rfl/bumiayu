@@ -54,6 +54,7 @@ export interface ContinuousFormInvoiceProps {
   orderNo?: string;
   storeName?: string;
   storeAddress?: string;
+  storeZone?: string;
   storePhone?: string;
   salesName?: string;
   orderDate?: string;
@@ -70,6 +71,7 @@ export default function ContinuousFormInvoice({
   orderNo = 'SO-DRAFT',
   storeName = 'TOKO BAROKAH',
   storeAddress = 'Bumiayu, Brebes',
+  storeZone = '',
   salesName = 'Admin',
   orderDate = '17/11/2026',
   dueDate = 'Tunai',
@@ -124,6 +126,12 @@ export default function ContinuousFormInvoice({
 
   const activeFontSize = template.fontSize || '11px';
   const isA4 = template.paperSize === 'continuous_a4';
+
+  const cleanAddress = (storeAddress || '').trim();
+  const cleanZone = (storeZone || '').trim();
+  const fullStoreAddress = cleanZone && !cleanAddress.toLowerCase().includes(cleanZone.toLowerCase())
+    ? `${cleanAddress} ${cleanZone}`.trim()
+    : cleanAddress || cleanZone;
 
   // Auto-fit dinamis berdasarkan ukuran kertas (20,32 x 13,97 cm = 8" x 5.5"), ukuran font, panjang nama item, & tinggi footer
   const fsPx = parseInt(activeFontSize, 10) || 11;
@@ -248,8 +256,8 @@ export default function ContinuousFormInvoice({
                     <span className="uppercase">: {storeName}</span>
                   </div>
                   <div className="flex">
-                    <span className="w-24 text-slate-700">Alamat</span>
-                    <span className="truncate">: {storeAddress}</span>
+                    <span className="w-24 shrink-0 text-slate-700">Alamat</span>
+                    <span>: {fullStoreAddress}</span>
                   </div>
                 </div>
 

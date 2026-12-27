@@ -4060,6 +4060,7 @@ export default function AdminDashboardPage() {
                     orderNo={orderItem.order_no}
                     storeName={orderItem.store?.name}
                     storeAddress={orderItem.store?.address}
+                    storeZone={orderItem.store?.zone_code}
                     storePhone={orderItem.store?.phone_wa}
                     salesName={orderItem.sales?.full_name || 'Admin'}
                     orderDate={formatDateDDMMYYYY(orderItem.order_date)}
@@ -4748,6 +4749,7 @@ export default function AdminDashboardPage() {
               orderNo={orderItem.order_no}
               storeName={orderItem.store?.name}
               storeAddress={orderItem.store?.address}
+              storeZone={orderItem.store?.zone_code}
               storePhone={orderItem.store?.phone_wa}
               salesName={orderItem.sales?.full_name || 'Admin'}
               orderDate={formatDateDDMMYYYY(orderItem.order_date)}
