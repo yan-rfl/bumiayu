@@ -9,7 +9,7 @@ export async function PATCH(
   try {
     const { id } = await context.params;
     const body = await req.json();
-    const { action, admin_id, items, admin_notes, bypass_token, top_days, sales_id } = body;
+    const { action, admin_id, items, admin_notes, bypass_token, top_days, sales_id, store_id } = body;
 
     const supabase = createAdminClient();
 
@@ -96,7 +96,8 @@ export async function PATCH(
       const rawNotes = (admin_notes || '').replace(/\[TOP:\d+\]\s*/g, '').trim();
       const preservedAdminNotes = rawNotes ? `[TOP:${newTopDays}] ${rawNotes}` : `[TOP:${newTopDays}]`;
 
-      // Update total SO, flag edited, dan sales_id jika diganti
+      // Update total SO, flag edited, sales_id, dan store_id jika diganti
+      const newStoreId = store_id || order.store_id;
       const orderUpdatePayload: Record<string, any> = {
         subtotal: newGrandTotal,
         grand_total: newGrandTotal,
@@ -106,6 +107,9 @@ export async function PATCH(
       };
       if (sales_id) {
         orderUpdatePayload.sales_id = sales_id;
+      }
+      if (store_id) {
+        orderUpdatePayload.store_id = store_id;
       }
 
       await supabase
@@ -169,6 +173,7 @@ export async function PATCH(
               remaining_balance: newRemaining,
               payment_status: newPayStatus,
               due_date: computeDueDate(existingInv.invoice_date || order.order_date),
+              store_id: newStoreId,
               ...(sales_id ? { sales_id } : {}),
               updated_at: new Date().toISOString(),
             })
@@ -178,13 +183,30 @@ export async function PATCH(
         if (order.store) {
           const oldDebtContribution = oldTopDays > 0 ? Number(order.grand_total || 0) : 0;
           const newDebtContribution = newTopDays > 0 ? newGrandTotal : 0;
-          const debtDelta = newDebtContribution - oldDebtContribution;
-          if (debtDelta !== 0) {
-            const updatedDebt = Math.max(0, Number(order.store.current_debt || 0) + debtDelta);
-            await supabase
-              .from('stores')
-              .update({ current_debt: updatedDebt })
-              .eq('id', order.store_id);
+          if (newStoreId === order.store_id) {
+            const debtDelta = newDebtContribution - oldDebtContribution;
+            if (debtDelta !== 0) {
+              const updatedDebt = Math.max(0, Number(order.store.current_debt || 0) + debtDelta);
+              await supabase
+                .from('stores')
+                .update({ current_debt: updatedDebt })
+                .eq('id', order.store_id);
+            }
+          } else {
+            // Toko diganti: kurangi hutang toko lama & tambah hutang toko baru jika kredit
+            if (oldDebtContribution > 0) {
+              const oldStoreDebt = Math.max(0, Number(order.store.current_debt || 0) - oldDebtContribution);
+              await supabase.from('stores').update({ current_debt: oldStoreDebt }).eq('id', order.store_id);
+            }
+            if (newDebtContribution > 0) {
+              const { data: targetStore } = await supabase
+                .from('stores')
+                .select('current_debt')
+                .eq('id', newStoreId)
+                .maybeSingle();
+              const newStoreDebt = Number(targetStore?.current_debt || 0) + newDebtContribution;
+              await supabase.from('stores').update({ current_debt: newStoreDebt }).eq('id', newStoreId);
+            }
           }
         }
       } else {
@@ -194,6 +216,7 @@ export async function PATCH(
             total_amount: newGrandTotal,
             remaining_balance: newGrandTotal,
             due_date: computeDueDate(order.order_date),
+            store_id: newStoreId,
             ...(sales_id ? { sales_id } : {}),
             updated_at: new Date().toISOString(),
           })

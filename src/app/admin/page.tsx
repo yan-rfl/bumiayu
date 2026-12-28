@@ -170,6 +170,7 @@ export default function AdminDashboardPage() {
   const [editItems, setEditItems] = useState<TransactionItemRow[]>([]);
   const [editTopDays, setEditTopDays] = useState<number>(0);
   const [editSalesId, setEditSalesId] = useState<string>('');
+  const [editStoreId, setEditStoreId] = useState<string>('');
   const [adminNotes, setAdminNotes] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
   const [selectedAddProductId, setSelectedAddProductId] = useState('');
@@ -884,6 +885,56 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const [settlementSearchQuery, setSettlementSearchQuery] = useState('');
+  const [selectedSettlementIds, setSelectedSettlementIds] = useState<string[]>([]);
+  const [batchSettling, setBatchSettling] = useState(false);
+
+  const handleBatchSettlement = () => {
+    const targets = settlementInvoices.filter(
+      (inv) => selectedSettlementIds.includes(inv.id) && inv.payment_status !== 'LUNAS' && Number(inv.remaining_balance || 0) > 0
+    );
+    if (targets.length === 0) {
+      showToast('Pilih minimal 1 faktur yang belum lunas.', 'info');
+      return;
+    }
+    const totalToPay = targets.reduce((s, inv) => s + Number(inv.remaining_balance || 0), 0);
+    showConfirm(
+      'Batch Pelunasan Faktur',
+      `Lunaskan ${targets.length} faktur terpilih sekaligus senilai total Rp ${totalToPay.toLocaleString('id-ID')} (Tunai)?`,
+      async () => {
+        setBatchSettling(true);
+        try {
+          const results = await Promise.all(
+            targets.map(async (inv) => {
+              const res = await fetch('/api/settlement', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  invoice_id: inv.id,
+                  amount: Number(inv.remaining_balance || 0),
+                  payment_method: 'TUNAI',
+                  notes: 'Batch pelunasan oleh Admin',
+                  user_id: adminUser?.id,
+                }),
+              });
+              return res.ok;
+            })
+          );
+          const successCount = results.filter(Boolean).length;
+          showToast(`${successCount} dari ${targets.length} faktur berhasil dilunaskan!`, 'success');
+          setSelectedSettlementIds([]);
+          await loadSettlement();
+          await loadOrders();
+        } catch (err: any) {
+          showToast(err.message || 'Gagal memproses batch pelunasan.', 'error');
+        } finally {
+          setBatchSettling(false);
+        }
+      },
+      'Ya, Lunaskan Semua'
+    );
+  };
+
   // Load Expenses & Laba/Rugi (P&L)
   const loadExpenses = async (month = selectedMonth) => {
     setLoadingExpenses(true);
@@ -1196,6 +1247,7 @@ export default function AdminDashboardPage() {
     const topMatch = typeof order.admin_notes === 'string' ? order.admin_notes.match(/\[TOP:(\d+)\]/) : null;
     setEditTopDays(topMatch ? Number(topMatch[1]) : 0);
     setEditSalesId(order.sales_id || '');
+    setEditStoreId(order.store_id || '');
     setAdminNotes((order.admin_notes || '').replace(/\[TOP:\d+\]\s*/g, '').trim());
   };
 
@@ -1356,6 +1408,7 @@ export default function AdminDashboardPage() {
           admin_notes: adminNotes,
           top_days: editTopDays,
           sales_id: editSalesId || undefined,
+          store_id: editStoreId || undefined,
         }),
       });
 
@@ -2561,13 +2614,47 @@ export default function AdminDashboardPage() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {/* Search Pelunasan */}
+                  <div className="relative w-full sm:w-64">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={settlementSearchQuery}
+                      onChange={(e) => setSettlementSearchQuery(e.target.value)}
+                      placeholder="Cari No. Faktur, Toko, Wilayah..."
+                      className="w-full pl-8 pr-7 py-1.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-1 focus:ring-emerald-500 font-medium"
+                    />
+                    {settlementSearchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSettlementSearchQuery('')}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+
+                  {selectedSettlementIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleBatchSettlement}
+                      disabled={batchSettling}
+                      className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      {batchSettling ? 'Memproses...' : `Lunaskan Terpilih (${selectedSettlementIds.length})`}
+                    </button>
+                  )}
+
                   <span className="text-xs font-bold text-slate-500">Filter:</span>
                   <div className="relative inline-flex items-center">
                     <select
                       value={settlementFilter}
                       onChange={(e) => {
                         setSettlementFilter(e.target.value);
+                        setSelectedSettlementIds([]);
                         loadSettlement(e.target.value);
                       }}
                       className="appearance-none text-xs font-bold pl-3.5 pr-8 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-2xs cursor-pointer"
@@ -2584,15 +2671,58 @@ export default function AdminDashboardPage() {
 
               {loadingSettlement ? (
                 <p className="text-xs text-slate-400 py-12 text-center">Memuat faktur piutang...</p>
-              ) : settlementInvoices.length === 0 ? (
-                <div className="p-8 text-center text-xs text-slate-400 border border-dashed border-slate-300 dark:border-slate-800 rounded-xl">
-                  Tidak ada faktur dengan filter ini.
-                </div>
-              ) : (
+              ) : (() => {
+                const filteredSettlement = settlementSearchQuery.trim()
+                  ? settlementInvoices.filter(
+                      (inv) =>
+                        fuzzyScore(settlementSearchQuery, [
+                          inv.invoice_no,
+                          inv.store?.name,
+                          inv.store?.address,
+                          inv.store?.zone_code,
+                          inv.store?.code,
+                        ]) > 0
+                    )
+                  : settlementInvoices;
+                const unpaidFiltered = filteredSettlement.filter(
+                  (inv) => inv.payment_status !== 'LUNAS' && Number(inv.remaining_balance || 0) > 0
+                );
+                const allUnpaidSelected =
+                  unpaidFiltered.length > 0 && unpaidFiltered.every((inv) => selectedSettlementIds.includes(inv.id));
+
+                if (filteredSettlement.length === 0) {
+                  return (
+                    <div className="p-8 text-center text-xs text-slate-400 border border-dashed border-slate-300 dark:border-slate-800 rounded-xl">
+                      Tidak ada faktur yang cocok dengan pencarian/filter ini.
+                    </div>
+                  );
+                }
+
+                return (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
                       <tr className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 font-bold text-slate-600 dark:text-slate-400 text-[11px]">
+                        <th className="p-3 w-10 text-center">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (allUnpaidSelected) {
+                                setSelectedSettlementIds([]);
+                              } else {
+                                setSelectedSettlementIds(unpaidFiltered.map((inv) => inv.id));
+                              }
+                            }}
+                            className="p-0.5 text-slate-500 hover:text-emerald-600 cursor-pointer"
+                            title="Pilih semua faktur belum lunas"
+                          >
+                            {allUnpaidSelected ? (
+                              <CheckSquare className="w-4 h-4 text-emerald-600" />
+                            ) : (
+                              <Square className="w-4 h-4" />
+                            )}
+                          </button>
+                        </th>
                         <th className="p-3">No. Faktur</th>
                         <th className="p-3">Toko / Wilayah</th>
                         <th className="p-3">Jatuh Tempo</th>
@@ -2604,12 +2734,35 @@ export default function AdminDashboardPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {settlementInvoices.map((inv) => {
+                      {filteredSettlement.map((inv) => {
                         const remaining = Number(inv.remaining_balance || 0);
-                        const isOverdue = inv.due_date < new Date().toISOString().split('T')[0] && inv.payment_status !== 'LUNAS';
+                        const canPay = inv.payment_status !== 'LUNAS' && remaining > 0;
+                        const isChecked = selectedSettlementIds.includes(inv.id);
+                        const isOverdue = inv.due_date < (todayDateStr || '2026-12-28') && inv.payment_status !== 'LUNAS';
 
                         return (
                           <tr key={inv.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-950/40">
+                            <td className="p-3 text-center">
+                              {canPay ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setSelectedSettlementIds((prev) =>
+                                      prev.includes(inv.id) ? prev.filter((x) => x !== inv.id) : [...prev, inv.id]
+                                    )
+                                  }
+                                  className="p-0.5 text-slate-400 hover:text-emerald-600 cursor-pointer"
+                                >
+                                  {isChecked ? (
+                                    <CheckSquare className="w-4 h-4 text-emerald-600" />
+                                  ) : (
+                                    <Square className="w-4 h-4" />
+                                  )}
+                                </button>
+                              ) : (
+                                <span className="text-slate-300">-</span>
+                              )}
+                            </td>
                             <td className="p-3 font-mono font-bold text-emerald-600">{inv.invoice_no}</td>
                             <td className="p-3">
                               <div className="font-extrabold text-slate-900 dark:text-slate-100">{inv.store?.name}</div>
@@ -2672,7 +2825,8 @@ export default function AdminDashboardPage() {
                     </tbody>
                   </table>
                 </div>
-              )}
+                );
+              })()}
             </div>
 
             {/* TABEL STATUS SALDO PIUTANG & GEMBOK TOKO */}
@@ -3670,9 +3824,37 @@ export default function AdminDashboardPage() {
             {/* Header Ringkasan Pesanan */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-slate-50 dark:bg-slate-950/50 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs">
               <div>
-                <span className="text-[11px] text-slate-400 block font-semibold">Toko Pelanggan:</span>
-                <span className="font-bold text-slate-900 dark:text-slate-100">{editingOrder.store?.name}</span>
-                <span className="text-[10px] text-slate-500 block truncate">{editingOrder.store?.address || '-'}</span>
+                <span className="text-[11px] text-slate-400 block font-semibold mb-1">
+                  {editingOrder.order_no?.startsWith('PO-') || editingOrder.admin_notes?.includes('[FAKTUR_PEMBELIAN_STOK]')
+                    ? 'Supplier / Pemasok:'
+                    : 'Toko Pelanggan:'}
+                </span>
+                <SearchableStoreSelect
+                  stores={
+                    editingOrder.order_no?.startsWith('PO-') || editingOrder.admin_notes?.includes('[FAKTUR_PEMBELIAN_STOK]')
+                      ? supplierStoresList
+                      : customerStoresList
+                  }
+                  value={editStoreId}
+                  onChange={(id) => setEditStoreId(id)}
+                  placeholder="Cari & ganti toko / wilayah..."
+                />
+                {(() => {
+                  const activeStore =
+                    [...customerStoresList, ...supplierStoresList].find((s: any) => s.id === editStoreId) ||
+                    editingOrder.store;
+                  const addr = (activeStore?.address || '').trim();
+                  const zone = (activeStore?.zone_code || '').trim();
+                  const fullAddr =
+                    zone && !addr.toLowerCase().includes(zone.toLowerCase())
+                      ? `${addr} ${zone}`.trim()
+                      : addr || zone || '-';
+                  return (
+                    <span className="text-[10px] text-slate-500 block mt-1">
+                      Alamat: {fullAddr}
+                    </span>
+                  );
+                })()}
               </div>
               <div>
                 <span className="text-[11px] text-slate-400 block font-semibold mb-1">Sales Penanggung Jawab:</span>
