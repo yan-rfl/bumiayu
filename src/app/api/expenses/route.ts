@@ -155,6 +155,20 @@ export async function POST(req: NextRequest) {
 
     const supabase = createAdminClient();
 
+    // Pastikan claimed_by / verified_by valid terhadap tabel profiles
+    let validUserId = claimed_by;
+    if (claimed_by) {
+      const { data: pCheck } = await supabase.from('profiles').select('id').eq('id', claimed_by).maybeSingle();
+      if (!pCheck) validUserId = null;
+    }
+    if (!validUserId) {
+      const { data: defProfile } = await supabase.from('profiles').select('id').limit(1).maybeSingle();
+      validUserId = defProfile?.id;
+    }
+    if (!validUserId) {
+      return NextResponse.json({ error: 'Profil pengguna tidak ditemukan di database.' }, { status: 400 });
+    }
+
     const today = expense_date || new Date().toISOString().split('T')[0];
     const dateStr = today.replace(/-/g, '');
     const randomSuffix = Math.floor(1000 + Math.random() * 9000);
@@ -168,9 +182,9 @@ export async function POST(req: NextRequest) {
         amount: numAmount,
         description,
         expense_date: today,
-        claimed_by,
+        claimed_by: validUserId,
         is_verified: is_verified !== undefined ? is_verified : true,
-        verified_by: verified_by || (is_verified ? claimed_by : null),
+        verified_by: verified_by ? validUserId : is_verified ? validUserId : null,
       })
       .select('*, claimed_by_user:profiles!operational_expenses_claimed_by_fkey(id, full_name, username)')
       .single();
@@ -181,7 +195,7 @@ export async function POST(req: NextRequest) {
 
     // Catat ke Audit Trail
     await supabase.from('audit_trails').insert({
-      user_id: claimed_by,
+      user_id: validUserId,
       action_type: 'CREATE',
       module: 'EXPENSE',
       record_id: expenseNo,

@@ -19,6 +19,7 @@ export async function GET(req: NextRequest) {
         sales_order:sales_orders(order_no, delivery_date),
         payments(*)
       `)
+      .like('invoice_no', 'INV-%')
       .order('due_date', { ascending: true });
 
     if (status && status !== 'ALL') {
@@ -58,10 +59,11 @@ export async function GET(req: NextRequest) {
       }
     });
 
-    // Ambil daftar toko yang memiliki saldo piutang / terkunci
+    // Ambil daftar toko pelanggan yang memiliki saldo piutang / terkunci (kecualikan SUPPLIER)
     const { data: storesWithDebt } = await supabase
       .from('stores')
-      .select('id, code, name, zone_code, top_days, credit_limit, current_debt, is_locked, phone_wa')
+      .select('id, code, name, zone_code, top_days, credit_limit, current_debt, is_locked, phone_wa, store_type')
+      .neq('store_type', 'SUPPLIER')
       .order('current_debt', { ascending: false });
 
     return NextResponse.json({
@@ -185,9 +187,9 @@ export async function POST(req: NextRequest) {
     }
 
     // 6. Catat Audit Trail
-    if (user_id) {
+    if (validUserId) {
       await supabase.from('audit_trails').insert({
-        user_id: user_id,
+        user_id: validUserId,
         action_type: 'SETTLEMENT',
         module: 'INVOICE',
         record_id: invoice.invoice_no,
