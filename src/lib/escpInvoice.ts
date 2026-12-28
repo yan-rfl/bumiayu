@@ -3,9 +3,9 @@ import { angkaTerbilang, ContinuousFormInvoiceProps, InvoiceItem } from '@/compo
 
 // Paperline CF K3 W PRS (9.5 x 11" dibagi 2 = 9.5 x 5.5", area cetak bersih 20.32 x 13.97 cm):
 // - Panjang fisik kertas = 33 baris @ 6 LPI (ESC C 33 = 5.5")
-// - Area cetak aman sebelum perforasi bawah = 29 baris (sisakan ~4 baris untuk margin atas/bawah sobekan)
+// - Area cetak aman sebelum perforasi bawah = 30 baris (sisakan 3 baris = 0.5" margin sobekan, muat 13 item + footer pas tanpa jarak kosong berlebih)
 export const ESCP_PHYSICAL_LINES = 33;
-export const ESCP_LINES_PER_PAGE = 29;
+export const ESCP_LINES_PER_PAGE = 30;
 
 const ESC = '\x1B';
 const DC2 = '\x12';
