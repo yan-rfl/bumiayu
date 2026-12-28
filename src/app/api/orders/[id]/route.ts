@@ -93,8 +93,8 @@ export async function PATCH(
           ? Math.max(0, Number(top_days) || 0)
           : oldTopDays;
 
-      const rawNotes = (admin_notes || '').replace(/\[TOP:\d+\]\s*/g, '').trim() || 'Pesanan diperbarui / disesuaikan.';
-      const preservedAdminNotes = `[TOP:${newTopDays}] ${rawNotes}`;
+      const rawNotes = (admin_notes || '').replace(/\[TOP:\d+\]\s*/g, '').trim();
+      const preservedAdminNotes = rawNotes ? `[TOP:${newTopDays}] ${rawNotes}` : `[TOP:${newTopDays}]`;
 
       // Update total SO, flag edited, dan sales_id jika diganti
       const orderUpdatePayload: Record<string, any> = {
