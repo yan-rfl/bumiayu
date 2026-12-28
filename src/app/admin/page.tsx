@@ -1135,38 +1135,74 @@ export default function AdminDashboardPage() {
       return;
     }
 
-    submittingSalesOrderRef.current = true;
-    setSavingSalesOrder(true);
-    try {
-      const res = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          store_id: newSalesOrderForm.store_id,
-          sales_id: newSalesOrderForm.sales_id,
-          order_date: newSalesOrderForm.order_date,
-          delivery_date: newSalesOrderForm.order_date,
-          top_days: newSalesOrderForm.top_days,
-          items: newSalesOrderForm.items,
-          notes: newSalesOrderForm.notes,
-          auto_approve: true,
-          admin_id: adminUser?.id,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Gagal menyimpan faktur penjualan.');
+    const executeSaveSalesOrder = async () => {
+      if (submittingSalesOrderRef.current) return;
+      submittingSalesOrderRef.current = true;
+      setSavingSalesOrder(true);
+      try {
+        const res = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            store_id: newSalesOrderForm.store_id,
+            sales_id: newSalesOrderForm.sales_id,
+            order_date: newSalesOrderForm.order_date,
+            delivery_date: newSalesOrderForm.order_date,
+            top_days: newSalesOrderForm.top_days,
+            items: newSalesOrderForm.items,
+            notes: newSalesOrderForm.notes,
+            auto_approve: true,
+            admin_id: adminUser?.id,
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || 'Gagal menyimpan faktur penjualan.');
 
-      showToast(json.message || 'Faktur penjualan berhasil disimpan & di-approve!', 'success');
-      setIsAddSalesOrderModalOpen(false);
-      // Refresh daftar order & stok di latar belakang tanpa memblokir UI
-      void loadOrders();
-      void loadInventoryAndAudit();
-    } catch (err: any) {
-      showToast(err.message, 'error');
-    } finally {
-      submittingSalesOrderRef.current = false;
-      setSavingSalesOrder(false);
+        showToast(json.message || 'Faktur penjualan berhasil disimpan & di-approve!', 'success');
+        setIsAddSalesOrderModalOpen(false);
+        // Refresh daftar order & stok di latar belakang tanpa memblokir UI
+        void loadOrders();
+        void loadInventoryAndAudit();
+      } catch (err: any) {
+        showToast(err.message, 'error');
+      } finally {
+        submittingSalesOrderRef.current = false;
+        setSavingSalesOrder(false);
+      }
+    };
+
+    // Cek apakah ada item yang diambil melebihi stok tersedia
+    const neededByProduct: Record<string, { name: string; needed: number }> = {};
+    for (const it of newSalesOrderForm.items) {
+      const qtyBase = Number(it.quantity || 0) * (Number(it.conversion_qty) || 1);
+      if (!neededByProduct[it.product_id]) {
+        neededByProduct[it.product_id] = { name: it.product_name || 'Produk', needed: 0 };
+      }
+      neededByProduct[it.product_id].needed += qtyBase;
     }
+
+    const overStockAlerts: string[] = [];
+    for (const [pid, info] of Object.entries(neededByProduct)) {
+      const prod = inventoryList.find((p) => p.id === pid);
+      const avail = Number(prod?.stock_base_unit || 0);
+      if (info.needed > avail) {
+        overStockAlerts.push(`${info.name} (Butuh: ${info.needed} PCS, Stok: ${avail} PCS)`);
+      }
+    }
+
+    if (overStockAlerts.length > 0) {
+      showConfirm(
+        'Peringatan: Stok Item Tidak Mencukupi',
+        `Item berikut melebihi stok tersedia:\n• ${overStockAlerts.join('\n• ')}\n\nKlik Batal untuk mengedit jumlah item, atau lanjutkan Simpan & Approve.`,
+        () => {
+          void executeSaveSalesOrder();
+        },
+        'Tetap Simpan & Approve'
+      );
+      return;
+    }
+
+    await executeSaveSalesOrder();
   };
 
   // Tambah Produk Baru ke Pesanan yang Diedit
