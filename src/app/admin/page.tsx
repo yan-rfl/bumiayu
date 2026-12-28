@@ -1085,7 +1085,9 @@ export default function AdminDashboardPage() {
           discount_percent: discountPct,
           total_price: subtotal,
         };
-      })
+      }).sort((a: any, b: any) =>
+        (a.product_name || '').localeCompare(b.product_name || '', undefined, { numeric: true })
+      )
     );
     const topMatch = typeof order.admin_notes === 'string' ? order.admin_notes.match(/\[TOP:(\d+)\]/) : null;
     setEditTopDays(topMatch ? Number(topMatch[1]) : 0);
@@ -1149,7 +1151,9 @@ export default function AdminDashboardPage() {
             order_date: newSalesOrderForm.order_date,
             delivery_date: newSalesOrderForm.order_date,
             top_days: newSalesOrderForm.top_days,
-            items: newSalesOrderForm.items,
+            items: [...newSalesOrderForm.items].sort((a, b) =>
+              (a.product_name || '').localeCompare(b.product_name || '', undefined, { numeric: true })
+            ),
             notes: newSalesOrderForm.notes,
             auto_approve: true,
             admin_id: adminUser?.id,
@@ -1242,7 +1246,9 @@ export default function AdminDashboardPage() {
         body: JSON.stringify({
           action: 'EDIT_ITEMS',
           admin_id: adminUser.id,
-          items: editItems,
+          items: [...editItems].sort((a, b) =>
+            (a.product_name || '').localeCompare(b.product_name || '', undefined, { numeric: true })
+          ),
           admin_notes: adminNotes,
           top_days: editTopDays,
           sales_id: editSalesId || undefined,

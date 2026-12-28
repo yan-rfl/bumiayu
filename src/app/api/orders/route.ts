@@ -38,7 +38,17 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
-    return NextResponse.json({ data });
+    // Urutkan item di setiap faktur/order secara A-Z berdasarkan nama produk
+    const sortedData = (data || []).map((order: any) => ({
+      ...order,
+      items: Array.isArray(order.items)
+        ? [...order.items].sort((a: any, b: any) =>
+            (a.product?.name || '').localeCompare(b.product?.name || '', undefined, { numeric: true })
+          )
+        : [],
+    }));
+
+    return NextResponse.json({ data: sortedData });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Internal Server Error';
     return NextResponse.json({ error: msg }, { status: 500 });

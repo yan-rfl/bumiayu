@@ -118,7 +118,12 @@ export default function ContinuousFormInvoice({
   // Gabungkan template tersimpan dengan live customTemplate jika ada
   const template = { ...savedTemplate, ...(customTemplate || {}) };
 
-  const totalItemQty = items.reduce((sum, it) => sum + Number(it.quantity || 0), 0);
+  // Urutkan item faktur secara A-Z berdasarkan nama item
+  const sortedItems = [...items].sort((a, b) =>
+    (a.name || '').localeCompare(b.name || '', undefined, { numeric: true })
+  );
+
+  const totalItemQty = sortedItems.reduce((sum, it) => sum + Number(it.quantity || 0), 0);
   const isCredit = dueDate !== 'Tunai' && !dueDate.toLowerCase().includes('tunai');
 
   // Format currency helper
@@ -162,23 +167,23 @@ export default function ContinuousFormInvoice({
   };
 
   const pages: { items: InvoiceItem[]; startIdx: number }[] = [];
-  const totalItemsHeight = items.reduce((sum, it) => sum + getItemHeight(it), 0);
+  const totalItemsHeight = sortedItems.reduce((sum, it) => sum + getItemHeight(it), 0);
 
-  if (items.length === 0 || totalItemsHeight <= capSingle) {
-    pages.push({ items: [...items], startIdx: 0 });
+  if (sortedItems.length === 0 || totalItemsHeight <= capSingle) {
+    pages.push({ items: [...sortedItems], startIdx: 0 });
   } else {
     let offset = 0;
-    while (offset < items.length) {
+    while (offset < sortedItems.length) {
       const cap = pages.length === 0 ? capFirstNoFooter : capMiddle;
       let usedH = 0;
       let end = offset;
-      while (end < items.length) {
-        const h = getItemHeight(items[end]);
+      while (end < sortedItems.length) {
+        const h = getItemHeight(sortedItems[end]);
         if (end > offset && usedH + h > cap) break;
         usedH += h;
         end++;
       }
-      pages.push({ items: items.slice(offset, end), startIdx: offset });
+      pages.push({ items: sortedItems.slice(offset, end), startIdx: offset });
       offset = end;
     }
 
