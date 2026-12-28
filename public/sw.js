@@ -1,5 +1,5 @@
 // Service Worker for Toko BumiAyu PWA (Offline-First for Field Sales)
-const CACHE_NAME = 'toko-bumiayu-pwa-v2';
+const CACHE_NAME = 'toko-bumiayu-pwa-v3';
 const STATIC_ASSETS = [
   '/',
   '/sales',
@@ -38,8 +38,8 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
 
-  // Jangan cache API dynamic database agar data stok & harga selalu fresh
-  if (url.origin !== location.origin || url.pathname.startsWith('/api/')) {
+  // Jangan cache API dynamic database & halaman /admin agar Admin selalu dapat versi terbaru
+  if (url.origin !== location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/admin')) {
     return;
   }
 
