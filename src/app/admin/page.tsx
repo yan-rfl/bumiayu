@@ -3907,7 +3907,11 @@ export default function AdminDashboardPage() {
             <TransactionItemsTable
               items={editItems}
               inventoryProducts={inventoryList}
-              type="SALE"
+              type={
+                editingOrder.order_no?.startsWith('PO-') || editingOrder.admin_notes?.includes('[FAKTUR_PEMBELIAN_STOK]')
+                  ? 'PURCHASE'
+                  : 'SALE'
+              }
               onChange={(updated) => setEditItems(updated)}
               disabled={savingEdit}
               allowZeroQty={true}
@@ -4792,6 +4796,7 @@ export default function AdminDashboardPage() {
                           <input
                             type="number"
                             min="0"
+                            step="any"
                             value={u.purchase_price}
                             onChange={(e) => handleUpdateUnitField(idx, 'purchase_price', Number(e.target.value))}
                             className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 font-mono font-bold focus:outline-none focus:ring-1 focus:ring-emerald-500"
@@ -4992,6 +4997,7 @@ export default function AdminDashboardPage() {
                           <input
                             type="number"
                             min="0"
+                            step="any"
                             value={u.purchase_price || 0}
                             onChange={(e) => {
                               const updatedUnits = [...editingProduct.units];

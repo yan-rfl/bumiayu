@@ -28,19 +28,23 @@ interface TransactionItemsTableProps {
   allowZeroQty?: boolean;
 }
 
-/** Input jumlah yang mengizinkan pengosongan sementara saat mengetik angka baru (misal 1 -> kosong -> 21) */
+/** Input angka/desimal yang mengizinkan pengosongan sementara & ketik desimal dengan mulus */
 function QtyInput({
   value,
   min,
+  step,
   disabled,
   onChange,
   inputRef,
+  className,
 }: {
   value: number;
   min: number;
+  step?: string;
   disabled?: boolean;
   onChange: (val: number) => void;
   inputRef?: (el: HTMLInputElement | null) => void;
+  className?: string;
 }) {
   const [draft, setDraft] = useState<string>(String(value));
   const [focused, setFocused] = useState(false);
@@ -55,6 +59,7 @@ function QtyInput({
     <input
       ref={inputRef}
       type="number"
+      step={step}
       min={min}
       value={draft}
       disabled={disabled}
@@ -65,7 +70,7 @@ function QtyInput({
       onChange={(e) => {
         const raw = e.target.value;
         setDraft(raw);
-        if (raw.trim() === '') return;
+        if (raw.trim() === '' || raw.endsWith('.')) return;
         const num = Number(raw);
         if (!Number.isNaN(num) && num >= min) {
           onChange(num);
@@ -82,7 +87,10 @@ function QtyInput({
           onChange(num);
         }
       }}
-      className="w-16 px-2 py-1 text-xs font-extrabold text-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+      className={
+        className ||
+        'w-16 px-2 py-1 text-xs font-extrabold text-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500'
+      }
     />
   );
 }
@@ -183,11 +191,11 @@ export default function TransactionItemsTable({
     onChange(updated);
   };
 
-  // Helper hitung subtotal baris setelah diskon
+  // Helper hitung subtotal baris setelah diskon (dukung 2 desimal)
   const calcRowSubtotal = (qty: number, price: number, discountPct: number = 0) => {
     const gross = qty * price;
     const factor = Math.max(0, 1 - (discountPct || 0) / 100);
-    return Math.round(gross * factor);
+    return Math.round(gross * factor * 100) / 100;
   };
 
   // Ubah produk pada baris tertentu
@@ -266,7 +274,7 @@ export default function TransactionItemsTable({
     onChange(updated);
   };
 
-  // Ubah Harga Satuan
+  // Ubah Harga Satuan (otomatis perbarui Subtotal)
   const handleChangePrice = (index: number, newPrice: number) => {
     const p = Math.max(0, newPrice || 0);
     const updated = [...items];
@@ -275,6 +283,23 @@ export default function TransactionItemsTable({
       ...updated[index],
       unit_price: p,
       total_price: calcRowSubtotal(updated[index].quantity, p, currentDisc),
+    };
+    onChange(updated);
+  };
+
+  // Ubah Total Beli / Subtotal (khusus Pembelian: otomatis hitung ulang Harga Pokok per satuan)
+  const handleChangeSubtotal = (index: number, newSubtotal: number) => {
+    const sub = Math.max(0, newSubtotal || 0);
+    const updated = [...items];
+    const row = updated[index];
+    const qty = Number(row.quantity || 0);
+    const currentDisc = row.discount_percent || 0;
+    const factor = Math.max(0.0001, 1 - currentDisc / 100);
+    const newUnitPrice = qty > 0 ? Math.round((sub / (qty * factor)) * 100) / 100 : row.unit_price;
+    updated[index] = {
+      ...row,
+      unit_price: newUnitPrice,
+      total_price: sub,
     };
     onChange(updated);
   };
@@ -534,14 +559,14 @@ export default function TransactionItemsTable({
                         </div>
                       </td>
 
-                      {/* Harga Satuan (Editable) */}
+                      {/* Harga Satuan (Editable & mendukung desimal) */}
                       <td className="py-2 px-3 text-right align-middle">
-                        <input
-                          type="number"
-                          min="0"
+                        <QtyInput
                           value={row.unit_price}
-                          onChange={(e) => handleChangePrice(idx, Number(e.target.value))}
+                          min={0}
+                          step="any"
                           disabled={disabled}
+                          onChange={(val) => handleChangePrice(idx, val)}
                           className="w-28 px-2.5 py-1 text-xs font-bold text-right rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                         />
                       </td>
@@ -564,11 +589,22 @@ export default function TransactionItemsTable({
                         </div>
                       </td>
 
-                      {/* Subtotal (Quantity * Harga Satuan dipotong Diskon) */}
+                      {/* Subtotal (Editable dua arah untuk PURCHASE, tampil teks untuk SALE) */}
                       <td className="py-2 px-3 text-right align-middle font-extrabold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
-                        <div>Rp {Number(row.total_price || 0).toLocaleString('id-ID')}</div>
+                        {type === 'PURCHASE' ? (
+                          <QtyInput
+                            value={row.total_price}
+                            min={0}
+                            step="any"
+                            disabled={disabled}
+                            onChange={(val) => handleChangeSubtotal(idx, val)}
+                            className="w-32 px-2.5 py-1 text-xs font-extrabold text-right rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50/40 dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                          />
+                        ) : (
+                          <div>Rp {Number(row.total_price || 0).toLocaleString('id-ID')}</div>
+                        )}
                         {Number(row.discount_percent || 0) > 0 && (
-                          <div className="text-[10px] text-rose-500 font-bold">
+                          <div className="text-[10px] text-rose-500 font-bold mt-0.5">
                             Hemat Rp {(row.quantity * row.unit_price - row.total_price).toLocaleString('id-ID')} ({row.discount_percent}%)
                           </div>
                         )}
