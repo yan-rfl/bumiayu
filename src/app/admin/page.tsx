@@ -435,6 +435,7 @@ export default function AdminDashboardPage() {
     address: '',
     zone_code: '',
     top_days: 0,
+    default_sales_id: '',
   });
   const [savingNewStore, setSavingNewStore] = useState(false);
 
@@ -1586,6 +1587,7 @@ export default function AdminDashboardPage() {
           address: newStoreForm.address.trim(),
           zone_code: finalZone,
           top_days: Number(newStoreForm.top_days) || 0,
+          default_sales_id: newStoreForm.default_sales_id || undefined,
           created_by: adminUser?.id,
         }),
       });
@@ -1601,7 +1603,11 @@ export default function AdminDashboardPage() {
         if (isSupplier) {
           setPurchaseForm((prev) => ({ ...prev, store_id: json.store.id }));
         } else {
-          setNewSalesOrderForm((prev) => ({ ...prev, store_id: json.store.id }));
+          setNewSalesOrderForm((prev) => ({
+            ...prev,
+            store_id: json.store.id,
+            sales_id: getDefaultSalesForStore(json.store),
+          }));
         }
       }
       setIsAddStoreModalOpen(false);
@@ -1613,6 +1619,7 @@ export default function AdminDashboardPage() {
         address: '',
         zone_code: '',
         top_days: 0,
+        default_sales_id: '',
       });
     } catch (err: any) {
       showToast(err.message || 'Gagal mendaftarkan data baru', 'error');
@@ -4364,6 +4371,31 @@ export default function AdminDashboardPage() {
                   required
                 />
               </div>
+
+              {newStoreForm.store_type === 'CUSTOMER' && (
+                <div>
+                  <label className="text-xs font-bold block mb-1 text-slate-800 dark:text-slate-200">
+                    Sales Default (Penanggung Jawab)
+                  </label>
+                  <select
+                    value={newStoreForm.default_sales_id}
+                    onChange={(e) => setNewStoreForm({ ...newStoreForm, default_sales_id: e.target.value })}
+                    className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl font-bold focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+                  >
+                    <option value="">-- Sesuai Admin / Default --</option>
+                    {salesList.map((s: any) => (
+                      <option key={s.id} value={s.id}>
+                        {s.full_name} ({s.username})
+                      </option>
+                    ))}
+                    {adminUser && !salesList.some((s: any) => s.id === adminUser.id) && (
+                      <option value={adminUser.id}>
+                        {adminUser.full_name || 'Admin'} ({adminUser.username || 'admin'})
+                      </option>
+                    )}
+                  </select>
+                </div>
+              )}
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t dark:border-slate-800">
                 <button
