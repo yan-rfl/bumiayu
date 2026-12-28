@@ -4186,7 +4186,7 @@ export default function AdminDashboardPage() {
                 </h3>
                 <p className="text-xs text-slate-500">
                   {printHelperOnline
-                    ? `Mode Dot-Matrix (ESC/P 33 baris × 92 kolom) aktif • ${printingOrdersList.length} faktur siap cetak langsung.`
+                    ? `Mode Dot-Matrix (ESC/P 10 CPI • 33 baris × 80 kolom) aktif • ${printingOrdersList.length} faktur siap cetak langsung.`
                     : printingOrdersList.length > 1
                     ? `Mencetak ${printingOrdersList.length} faktur terpilih sekaligus ke printer.`
                     : 'Format faktur penjualan siap dicetak sesuai konfigurasi template.'}
@@ -4243,7 +4243,7 @@ export default function AdminDashboardPage() {
                             className="w-fit mx-auto bg-[#fafaf7] text-black border border-slate-300 rounded-lg px-6 py-5 shadow-xs"
                           >
                             <div className="text-[10px] font-mono text-slate-400 mb-2 flex justify-between gap-4 border-b border-dashed border-slate-200 pb-1">
-                              <span>ESC/P Draft 12 CPI • 6 LPI (92 kolom × 33 baris = 9.5&quot; × 5.5&quot;)</span>
+                              <span>ESC/P Draft 10 CPI • 6 LPI (80 kolom × 33 baris = 9.5&quot; × 5.5&quot;)</span>
                               <span>Lembar {pIdx + 1}/{escpPages.length}</span>
                             </div>
                             <pre className="font-mono text-[12px] sm:text-[13px] leading-[1.35] whitespace-pre">
