@@ -224,8 +224,37 @@ export default function AdminDashboardPage() {
   // Modal Print Preview Faktur Penjualan (Single & Batch)
   const [printingOrdersList, setPrintingOrdersList] = useState<any[]>([]);
   const [invoiceTemplate, setInvoiceTemplate] = useState<any>(null);
-  const [printPreviewMode, setPrintPreviewMode] = useState<'escp' | 'html'>('escp');
+  const [printPreviewMode, setPrintPreviewMode] = useState<'escp' | 'html'>('html');
+  const [printHelperOnline, setPrintHelperOnline] = useState(false);
   const [printingEscp, setPrintingEscp] = useState(false);
+
+  // Deteksi otomatis apakah Windows Print Helper (:9100) sedang aktif setiap kali modal cetak dibuka
+  useEffect(() => {
+    if (printingOrdersList.length === 0) return;
+    let cancelled = false;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 900);
+    fetch('http://127.0.0.1:9100/status', { signal: ctrl.signal })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled && d?.ok) {
+          setPrintHelperOnline(true);
+          setPrintPreviewMode('escp');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPrintHelperOnline(false);
+          setPrintPreviewMode('html');
+        }
+      })
+      .finally(() => clearTimeout(timer));
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [printingOrdersList]);
 
   const buildOrderInvoiceProps = (orderItem: any) => ({
     invoiceNo: orderItem.invoice?.invoice_no || `INV-${orderItem.order_no.replace('SO-', '')}`,
@@ -4156,57 +4185,38 @@ export default function AdminDashboardPage() {
                   Pratinjau Cetak Faktur Penjualan
                 </h3>
                 <p className="text-xs text-slate-500">
-                  {printingOrdersList.length > 1
+                  {printHelperOnline
+                    ? `Mode Dot-Matrix (ESC/P 33 baris × 92 kolom) aktif • ${printingOrdersList.length} faktur siap cetak langsung.`
+                    : printingOrdersList.length > 1
                     ? `Mencetak ${printingOrdersList.length} faktur terpilih sekaligus ke printer.`
-                    : 'Preview Dot-Matrix (33 baris × 92 kolom) sama persis dengan output printer 9,5×5,5 inci.'}
+                    : 'Format faktur penjualan siap dicetak sesuai konfigurasi template.'}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-100 dark:bg-slate-800 text-[11px] font-bold">
+                {printHelperOnline ? (
                   <button
                     type="button"
-                    onClick={() => setPrintPreviewMode('escp')}
-                    className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                      printPreviewMode === 'escp'
-                        ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-2xs'
-                        : 'text-slate-500'
-                    }`}
+                    onClick={handlePrintEscpDirect}
+                    disabled={printingEscp}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-600/30 cursor-pointer"
                   >
-                    Dot-Matrix (ESC/P)
+                    <Printer className="w-4 h-4" />
+                    {printingEscp
+                      ? 'Mengirim ke Printer...'
+                      : printingOrdersList.length > 1
+                      ? `Cetak Semua (${printingOrdersList.length})`
+                      : 'Cetak Faktur'}
                   </button>
+                ) : (
                   <button
                     type="button"
-                    onClick={() => setPrintPreviewMode('html')}
-                    className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                      printPreviewMode === 'html'
-                        ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-2xs'
-                        : 'text-slate-500'
-                    }`}
+                    onClick={() => window.print()}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-600/30 cursor-pointer"
                   >
-                    HTML Browser
+                    <Printer className="w-4 h-4" />
+                    {printingOrdersList.length > 1 ? `Cetak Semua (${printingOrdersList.length})` : 'Cetak Faktur'}
                   </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handlePrintEscpDirect}
-                  disabled={printingEscp}
-                  className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-600/30 cursor-pointer"
-                >
-                  <Printer className="w-4 h-4" />
-                  {printingEscp
-                    ? 'Mengirim ke Printer...'
-                    : `Cetak Dot-Matrix (${printingOrdersList.length})`}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  Cetak Browser
-                </button>
+                )}
 
                 <button onClick={() => setPrintingOrdersList([])} className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer">
                   <X className="w-5 h-5" />
@@ -4226,17 +4236,17 @@ export default function AdminDashboardPage() {
                     </div>
 
                     {printPreviewMode === 'escp' ? (
-                      <div className="space-y-4">
+                      <div className="space-y-4 overflow-x-auto">
                         {escpPages.map((pageLines, pIdx) => (
                           <div
                             key={pIdx}
-                            className="bg-[#fafaf7] text-black border border-slate-300 rounded-lg p-4 overflow-x-auto shadow-xs"
+                            className="w-fit mx-auto bg-[#fafaf7] text-black border border-slate-300 rounded-lg px-6 py-5 shadow-xs"
                           >
-                            <div className="text-[10px] font-mono text-slate-400 mb-2 flex justify-between">
+                            <div className="text-[10px] font-mono text-slate-400 mb-2 flex justify-between gap-4 border-b border-dashed border-slate-200 pb-1">
                               <span>ESC/P Draft 12 CPI • 6 LPI (92 kolom × 33 baris = 9.5&quot; × 5.5&quot;)</span>
                               <span>Lembar {pIdx + 1}/{escpPages.length}</span>
                             </div>
-                            <pre className="font-mono text-[11px] leading-[1.35] whitespace-pre">
+                            <pre className="font-mono text-[12px] sm:text-[13px] leading-[1.35] whitespace-pre">
                               {pageLines.map((ln, lIdx) => (
                                 <span
                                   key={lIdx}
