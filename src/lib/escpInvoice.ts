@@ -162,10 +162,10 @@ function buildFooter(props: ContinuousFormInvoiceProps, sortedItems: InvoiceItem
   const isCredit = dueDate !== 'Tunai' && !dueDate.toLowerCase().includes('tunai');
   const grandTotal = Number(props.grandTotal || 0);
 
-  const leftW = is12Cpi ? 34 : 28;
-  const midW = is12Cpi ? 27 : 25;
-  const rightW = is12Cpi ? 27 : 25;
-  const colGap = is12Cpi ? '  ' : ' ';
+  const leftW = is12Cpi ? 34 : 26;
+  const midW = is12Cpi ? 27 : 24;
+  const rightW = is12Cpi ? 27 : 26;
+  const colGap = '  ';
 
   const terbilangLines = wrapText(`Terbilang : ${angkaTerbilang(grandTotal)}`, leftW);
   const cleanNotes = (props.notes || '').replace(/\[TOP:\d+\]\s*/g, '').trim();
@@ -184,31 +184,31 @@ function buildFooter(props: ContinuousFormInvoiceProps, sortedItems: InvoiceItem
         ...terbilangLines,
       ]
     : [
-        `${padRight(signerLeft, 13)} ${padRight(signerRight, 14)}`,
+        `${padRight(signerLeft, 12)}  ${padRight(signerRight, 12)}`,
         '',
         '',
-        '(...........) (............)',
+        '(..........)  (..........)',
         ...terbilangLines,
       ];
 
   const qtyStr = totalQty.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const midLabelW = is12Cpi ? 12 : 11;
+  const midLabelW = is12Cpi ? 12 : 10;
   const midValW = midW - midLabelW;
   const midRows = [
-    `${padRight('Jml Item :', midLabelW)}${padLeft(qtyStr, midValW)}`,
-    `${padRight('Potongan :', midLabelW)}${padLeft('0,00 %  0,00', midValW)}`,
-    `${padRight('Pajak    :', midLabelW)}${padLeft('0,00 %  0,00', midValW)}`,
-    `${padRight('Biaya Ln :', midLabelW)}${padLeft('0,00', midValW)}`,
-    `${padRight('Tgl Jt   :', midLabelW)}${padLeft(dueDate, midValW)}`,
+    `${padRight('Jml Item:', midLabelW)}${padLeft(qtyStr, midValW)}`,
+    `${padRight('Potongan:', midLabelW)}${padLeft('0,00% 0,00', midValW)}`,
+    `${padRight('Pajak   :', midLabelW)}${padLeft('0,00% 0,00', midValW)}`,
+    `${padRight('Biaya Ln:', midLabelW)}${padLeft('0,00', midValW)}`,
+    `${padRight('Tgl Jt  :', midLabelW)}${padLeft(dueDate, midValW)}`,
   ];
 
-  const rightLabelW = is12Cpi ? 13 : 12;
+  const rightLabelW = is12Cpi ? 13 : 13;
   const rightValW = rightW - rightLabelW;
   const rightRows = [
-    `${padRight('Sub Total  :', rightLabelW)}${padLeft(fmtNum(grandTotal), rightValW)}`,
-    `${padRight('Total Akhir:', rightLabelW)}${padLeft(fmtNum(grandTotal), rightValW)}`,
-    `${padRight('DP PO      :', rightLabelW)}${padLeft('0,00', rightValW)}`,
-    `${padRight('Tunai      :', rightLabelW)}${padLeft(isCredit ? '0,00' : fmtNum(grandTotal), rightValW)}`,
+    `${padRight('Sub Total   :', rightLabelW)}${padLeft(fmtNum(grandTotal), rightValW)}`,
+    `${padRight('Total Akhir :', rightLabelW)}${padLeft(fmtNum(grandTotal), rightValW)}`,
+    `${padRight('DP PO       :', rightLabelW)}${padLeft('0,00', rightValW)}`,
+    `${padRight('Tunai       :', rightLabelW)}${padLeft(isCredit ? '0,00' : fmtNum(grandTotal), rightValW)}`,
   ];
 
   const rowCount = Math.max(leftRows.length, midRows.length, rightRows.length);
