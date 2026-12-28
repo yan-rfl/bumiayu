@@ -343,3 +343,91 @@ export function buildEscpRawDocument(invoices: ContinuousFormInvoiceProps[]): st
 
   return out;
 }
+
+export interface PnlPrintPayload {
+  periodLabel: string;
+  printedAt: string;
+  totalRevenue: number;
+  totalCogs: number;
+  grossProfit: number;
+  grossMarginPct: number;
+  totalExpenses: number;
+  netProfit: number;
+  netMarginPct: number;
+  totalInventoryPurchases: number;
+  categoryBreakdown: Record<string, number>;
+  dotMatrixFont?: 'draft' | 'nlq_roman' | 'nlq_sans_serif';
+  dotMatrixPitch?: '10cpi' | '12cpi';
+}
+
+/**
+ * Bangun halaman Laporan Laba & Rugi ESC/P agar muat tepat 1 lembar 9.5" x 5.5" (30 baris cetak aman).
+ */
+export function buildEscpPnlPages(data: PnlPrintPayload): EscpLine[][] {
+  const is12Cpi = data.dotMatrixPitch === '12cpi';
+  const cols = is12Cpi ? 92 : 80;
+  const sep = '-'.repeat(cols);
+  const labelW = cols - 20;
+
+  const rp = (val: number) => `Rp ${Math.round(Number(val || 0)).toLocaleString('id-ID')}`;
+  const lineItem = (label: string, val: string, bold = false): EscpLine => ({
+    text: `${padRight(label, labelW)}${padLeft(val, 20)}`,
+    bold,
+  });
+
+  const catLabels: [string, string][] = [
+    ['BBM', '  - BBM & Bahan Bakar'],
+    ['PARKIR_RETRIBUSI', '  - Parkir & Retribusi'],
+    ['REPARASI_ARMADA', '  - Reparasi Armada'],
+    ['GAJI_BONUS', '  - Gaji & Bonus'],
+    ['OPERASIONAL_LAINNYA', '  - Operasional Lainnya'],
+  ];
+
+  const lines: EscpLine[] = [
+    { text: padRight('LAPORAN LABA & RUGI (P&L) - BUMIAYU', cols - 14) + padLeft('168', 14), bold: true },
+    { text: `Periode : ${data.periodLabel}` },
+    { text: `Dicetak : ${data.printedAt}` },
+    { text: sep },
+    lineItem('1. Total Omset Penjualan (Revenue)', rp(data.totalRevenue), true),
+    lineItem('2. Harga Pokok Penjualan (HPP / COGS)', `(${rp(data.totalCogs)})`),
+    { text: sep },
+    lineItem(`3. Laba Kotor (Gross Profit ${data.grossMarginPct}%)`, rp(data.grossProfit), true),
+    { text: '' },
+    { text: '4. Rincian Beban Operasional:', bold: true },
+    ...catLabels.map(([key, lbl]) => lineItem(lbl, rp(data.categoryBreakdown?.[key] || 0))),
+    lineItem('   Total Beban Operasional', `(${rp(data.totalExpenses)})`, true),
+    { text: sep },
+    lineItem(`5. LABA BERSIH (Net Profit ${data.netMarginPct}%)`, rp(data.netProfit), true),
+    { text: sep },
+    lineItem('Info: Modal Pembelian Stok Masuk (PO)', rp(data.totalInventoryPurchases || 0)),
+    { text: '(Modal barang tidak mengurangi Laba sebagai beban operasional)' },
+  ];
+
+  while (lines.length < ESCP_LINES_PER_PAGE) {
+    lines.push({ text: '' });
+  }
+
+  return [lines.slice(0, ESCP_LINES_PER_PAGE)];
+}
+
+export function buildEscpPnlRawDocument(data: PnlPrintPayload): string {
+  const is12Cpi = data.dotMatrixPitch === '12cpi';
+  const fontMode = data.dotMatrixFont || 'draft';
+  const pitchSeq = is12Cpi ? `${ESC}M` : `${ESC}P`;
+  const qualityFontSeq =
+    fontMode === 'nlq_roman'
+      ? `${ESC}x\x01${ESC}k\x00`
+      : fontMode === 'nlq_sans_serif'
+      ? `${ESC}x\x01${ESC}k\x01`
+      : `${ESC}x\x00`;
+
+  let out = `${ESC}@${DC2}${ESC}2${ESC}C${String.fromCharCode(ESCP_PHYSICAL_LINES)}${pitchSeq}${qualityFontSeq}`;
+  const pages = buildEscpPnlPages(data);
+  for (const page of pages) {
+    for (const line of page) {
+      out += line.bold ? `${ESC}E${line.text}${ESC}F${CRLF}` : `${line.text}${CRLF}`;
+    }
+    out += FF;
+  }
+  return out;
+}

@@ -34,10 +34,15 @@ export async function GET(req: NextRequest) {
       expQuery = expQuery.eq('claimed_by', claimedBy);
     }
 
-    const { data: expenses, error: expErr } = await expQuery;
+    const { data: rawExpenses, error: expErr } = await expQuery;
     if (expErr) {
       return NextResponse.json({ error: expErr.message }, { status: 400 });
     }
+
+    // Faktur pembelian stok masuk adalah Modal Barang (Persediaan), bukan Beban Operasional
+    const expenses = (rawExpenses || []).filter(
+      (exp) => !String(exp.description || '').startsWith('Pembelian Stok Masuk')
+    );
 
     // Hitung breakdown per kategori beban
     const categoryBreakdown: Record<string, number> = {
@@ -49,7 +54,7 @@ export async function GET(req: NextRequest) {
     };
 
     let totalExpenses = 0;
-    (expenses || []).forEach((exp) => {
+    expenses.forEach((exp) => {
       const amt = Number(exp.amount || 0);
       totalExpenses += amt;
       if (categoryBreakdown[exp.category] !== undefined) {
@@ -95,6 +100,20 @@ export async function GET(req: NextRequest) {
       });
     });
 
+    // 4. Hitung total Pembelian Stok Masuk (Modal Barang / Persediaan) periode ini (informatif)
+    const { data: purchaseOrders } = await supabase
+      .from('sales_orders')
+      .select('grand_total')
+      .like('order_no', 'PO-%')
+      .eq('status', 'APPROVED')
+      .gte('order_date', startDate)
+      .lte('order_date', endDate);
+
+    const totalInventoryPurchases = (purchaseOrders || []).reduce(
+      (sum, po) => sum + Number(po.grand_total || 0),
+      0
+    );
+
     const grossProfit = totalRevenue - totalCogs;
     const netProfit = grossProfit - totalExpenses;
     const grossMarginPct = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
@@ -102,7 +121,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       month,
-      expenses: expenses || [],
+      expenses,
       category_breakdown: categoryBreakdown,
       pnl: {
         total_revenue: totalRevenue,
@@ -112,6 +131,7 @@ export async function GET(req: NextRequest) {
         total_expenses: totalExpenses,
         net_profit: netProfit,
         net_margin_pct: Number(netMarginPct.toFixed(1)),
+        total_inventory_purchases: totalInventoryPurchases,
       },
     });
   } catch (err: unknown) {

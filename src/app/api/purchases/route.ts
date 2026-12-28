@@ -159,20 +159,7 @@ export async function POST(req: NextRequest) {
       printed_count: 0,
     });
 
-    // 6. Catat Beban Modal Keluar di operational_expenses
-    const expenseNo = orderNo.replace(/^PO-/, 'EXP-');
-    await supabase.from('operational_expenses').insert({
-      expense_no: expenseNo,
-      category: 'OPERASIONAL_LAINNYA',
-      amount: grandTotal,
-      description: `Pembelian Stok Masuk (${orderNo}) dari ${store.name}`,
-      expense_date: today,
-      claimed_by: validUserId,
-      is_verified: true,
-      verified_by: validUserId,
-    });
-
-    // 7. Catat Audit Trail
+    // 6. Catat Audit Trail (Faktur pembelian merupakan Modal Barang/Persediaan, bukan Beban Operasional)
     if (validUserId) {
       await supabase.from('audit_trails').insert({
         user_id: validUserId,

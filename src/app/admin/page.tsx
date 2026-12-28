@@ -49,7 +49,7 @@ import {
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import ContinuousFormInvoice from '@/components/ContinuousFormInvoice';
-import { buildEscpPages, buildEscpRawDocument } from '@/lib/escpInvoice';
+import { buildEscpPages, buildEscpRawDocument, buildEscpPnlPages, buildEscpPnlRawDocument, PnlPrintPayload } from '@/lib/escpInvoice';
 import DateDropdownPicker from '@/components/DateDropdownPicker';
 import { formatDateDDMMYYYY } from '@/lib/formatDate';
 import SearchableStoreSelect from '@/components/SearchableStoreSelect';
@@ -227,10 +227,11 @@ export default function AdminDashboardPage() {
   const [printPreviewMode, setPrintPreviewMode] = useState<'escp' | 'html'>('html');
   const [printHelperOnline, setPrintHelperOnline] = useState(false);
   const [printingEscp, setPrintingEscp] = useState(false);
+  const [isPrintPnlOpen, setIsPrintPnlOpen] = useState(false);
 
   // Deteksi otomatis apakah Windows Print Helper (:9100) sedang aktif setiap kali modal cetak dibuka
   useEffect(() => {
-    if (printingOrdersList.length === 0) return;
+    if (printingOrdersList.length === 0 && !isPrintPnlOpen) return;
     let cancelled = false;
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 900);
@@ -254,7 +255,7 @@ export default function AdminDashboardPage() {
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [printingOrdersList]);
+  }, [printingOrdersList, isPrintPnlOpen]);
 
   const buildOrderInvoiceProps = (orderItem: any) => {
     const isPurchase =
@@ -2781,11 +2782,23 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    loadInvoiceTemplate();
+                    setIsPrintPnlOpen(true);
+                  }}
+                  disabled={!pnlData}
+                  className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black dark:bg-slate-800 dark:hover:bg-slate-700 disabled:opacity-50 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                >
+                  <Printer className="w-4 h-4 text-amber-400" />
+                  Cetak Laba &amp; Rugi
+                </button>
                 <button
                   type="button"
                   onClick={() => setIsAddExpenseModalOpen(true)}
-                  className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all"
+                  className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   Catat Beban Operasional Baru
@@ -4299,6 +4312,120 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
+      {/* MODAL PRINT LAPORAN LABA & RUGI (P&L) */}
+      {isPrintPnlOpen && pnlData && (() => {
+        const monthNames: Record<string, string> = {
+          '01': 'Januari', '02': 'Februari', '03': 'Maret', '04': 'April',
+          '05': 'Mei', '06': 'Juni', '07': 'Juli', '08': 'Agustus',
+          '09': 'September', '10': 'Oktober', '11': 'November', '12': 'Desember',
+        };
+        const [yr, mo] = (selectedMonth || '2026-12').split('-');
+        const periodLabel = `${monthNames[mo] || mo} ${yr}`;
+        const pnlPayload: PnlPrintPayload = {
+          periodLabel,
+          printedAt: formatDateDDMMYYYY(todayDateStr || '2026-12-28'),
+          totalRevenue: Number(pnlData.total_revenue || 0),
+          totalCogs: Number(pnlData.total_cogs || 0),
+          grossProfit: Number(pnlData.gross_profit || 0),
+          grossMarginPct: Number(pnlData.gross_margin_pct || 0),
+          totalExpenses: Number(pnlData.total_expenses || 0),
+          netProfit: Number(pnlData.net_profit || 0),
+          netMarginPct: Number(pnlData.net_margin_pct || 0),
+          totalInventoryPurchases: Number(pnlData.total_inventory_purchases || 0),
+          categoryBreakdown: categoryBreakdown || {},
+          dotMatrixFont: invoiceTemplate?.dotMatrixFont || 'draft',
+          dotMatrixPitch: invoiceTemplate?.dotMatrixPitch || '10cpi',
+        };
+        const pnlPages = buildEscpPnlPages(pnlPayload);
+
+        const handlePrintPnlEscp = async () => {
+          if (printingEscp) return;
+          setPrintingEscp(true);
+          try {
+            const raw = buildEscpPnlRawDocument(pnlPayload);
+            const res = await fetch('http://127.0.0.1:9100/print', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ raw: btoa(raw), isBase64: true }),
+            });
+            const json = await res.json();
+            if (!res.ok || !json.ok) throw new Error(json.error || 'Gagal cetak.');
+            showToast(`Laporan Laba & Rugi ${periodLabel} berhasil dicetak ke ${json.printer || 'Epson LX-310'}!`, 'success');
+          } catch {
+            showToast('Helper Print Lokal (:9100) belum aktif. Gunakan Cetak Browser atau jalankan print-helper.', 'error');
+          } finally {
+            setPrintingEscp(false);
+          }
+        };
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto print:hidden">
+            <div className="my-auto w-full max-w-4xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
+                <div>
+                  <h3 className="font-bold text-base flex items-center gap-2">
+                    <Printer className="w-4 h-4 text-emerald-600" />
+                    Pratinjau Cetak Laporan Laba &amp; Rugi ({periodLabel})
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Diformat pas 1 lembar kertas Continuous Form 9,5&quot; × 5,5&quot; (Epson LX-310).
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {printHelperOnline ? (
+                    <button
+                      type="button"
+                      onClick={handlePrintPnlEscp}
+                      disabled={printingEscp}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-600/30 cursor-pointer"
+                    >
+                      <Printer className="w-4 h-4" />
+                      {printingEscp ? 'Mengirim ke Printer...' : 'Cetak Laporan'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-600/30 cursor-pointer"
+                    >
+                      <Printer className="w-4 h-4" />
+                      Cetak Laporan
+                    </button>
+                  )}
+                  <button onClick={() => setIsPrintPnlOpen(false)} className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-4 max-h-[70vh] overflow-y-auto p-2 bg-slate-100 dark:bg-slate-950 rounded-xl">
+                {pnlPages.map((pageLines, pIdx) => (
+                  <div
+                    key={pIdx}
+                    className="w-fit mx-auto bg-[#fafaf7] text-black border border-slate-300 rounded-lg px-6 py-5 shadow-xs"
+                  >
+                    <div className="text-[10px] font-mono text-slate-400 mb-2 flex justify-between gap-4 border-b border-dashed border-slate-200 pb-1">
+                      <span>
+                        ESC/P {pnlPayload.dotMatrixFont === 'nlq_roman' ? 'NLQ Roman' : pnlPayload.dotMatrixFont === 'nlq_sans_serif' ? 'NLQ Sans Serif' : 'Draft'}{' '}
+                        {pnlPayload.dotMatrixPitch === '12cpi' ? '12 CPI' : '10 CPI'} • 6 LPI (9.5&quot; × 5.5&quot;)
+                      </span>
+                      <span>Lembar 1/1</span>
+                    </div>
+                    <pre className="font-mono text-[12px] sm:text-[13px] leading-[1.35] whitespace-pre">
+                      {pageLines.map((ln, lIdx) => (
+                        <span key={lIdx} className={ln.bold ? 'font-bold block' : 'block'}>
+                          {ln.text || ' '}
+                        </span>
+                      ))}
+                    </pre>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* MODAL TAMBAH PRODUK BARU */}
       {isAddProductModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
@@ -4954,37 +5081,48 @@ export default function AdminDashboardPage() {
               breakAfter: oIdx === printingOrdersList.length - 1 ? 'auto' : 'page',
             }}
           >
-            <ContinuousFormInvoice
-              invoiceNo={`INV-${orderItem.order_no.replace('SO-', '')}`}
-              orderNo={orderItem.order_no}
-              storeName={orderItem.store?.name}
-              storeAddress={orderItem.store?.address}
-              storeZone={orderItem.store?.zone_code}
-              storePhone={orderItem.store?.phone_wa}
-              salesName={orderItem.sales?.full_name || 'Admin'}
-              orderDate={formatDateDDMMYYYY(orderItem.order_date)}
-              dueDate={(() => {
-                const m = typeof orderItem.admin_notes === 'string' ? orderItem.admin_notes.match(/\[TOP:(\d+)\]/) : null;
-                const td = m ? Number(m[1]) : 0;
-                return td > 0 ? `${td} Hari (TOP)` : 'Tunai';
-              })()}
-              notes={(orderItem.customer_notes || orderItem.admin_notes || '').replace(/\[TOP:\d+\]\s*/g, '')}
-              items={orderItem.items.map((it: any) => ({
-                name: it.product?.name || 'Item',
-                sku: it.product?.sku,
-                unit_name: it.unit_name,
-                quantity: it.quantity,
-                unit_price: it.unit_price,
-                discount_percent: it.discount_percent || 0,
-                total_price: it.total_price,
-              }))}
-              grandTotal={orderItem.grand_total}
-              customTemplate={invoiceTemplate || undefined}
-            />
+            <ContinuousFormInvoice {...buildOrderInvoiceProps(orderItem)} />
           </div>
         ))}
       </div>
     )}
+
+    {/* AREA KHUSUS PRINT LAPORAN LABA & RUGI (Fallback Browser Print) */}
+    {isPrintPnlOpen && pnlData && (() => {
+      const monthNames: Record<string, string> = {
+        '01': 'Januari', '02': 'Februari', '03': 'Maret', '04': 'April',
+        '05': 'Mei', '06': 'Juni', '07': 'Juli', '08': 'Agustus',
+        '09': 'September', '10': 'Oktober', '11': 'November', '12': 'Desember',
+      };
+      const [yr, mo] = (selectedMonth || '2026-12').split('-');
+      const periodLabel = `${monthNames[mo] || mo} ${yr}`;
+      const pages = buildEscpPnlPages({
+        periodLabel,
+        printedAt: formatDateDDMMYYYY(todayDateStr || '2026-12-28'),
+        totalRevenue: Number(pnlData.total_revenue || 0),
+        totalCogs: Number(pnlData.total_cogs || 0),
+        grossProfit: Number(pnlData.gross_profit || 0),
+        grossMarginPct: Number(pnlData.gross_margin_pct || 0),
+        totalExpenses: Number(pnlData.total_expenses || 0),
+        netProfit: Number(pnlData.net_profit || 0),
+        netMarginPct: Number(pnlData.net_margin_pct || 0),
+        totalInventoryPurchases: Number(pnlData.total_inventory_purchases || 0),
+        categoryBreakdown: categoryBreakdown || {},
+        dotMatrixFont: invoiceTemplate?.dotMatrixFont || 'draft',
+        dotMatrixPitch: invoiceTemplate?.dotMatrixPitch || '10cpi',
+      });
+      return (
+        <div className="hidden print:block print:bg-white print:text-black print:p-6 invoice-print-force-black">
+          <pre className="font-mono text-[11px] leading-[1.35] whitespace-pre">
+            {pages[0].map((ln, idx) => (
+              <span key={idx} className={ln.bold ? 'font-bold block' : 'block'}>
+                {ln.text || ' '}
+              </span>
+            ))}
+          </pre>
+        </div>
+      );
+    })()}
     </>
   );
 }
