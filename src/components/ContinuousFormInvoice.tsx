@@ -255,12 +255,7 @@ export default function ContinuousFormInvoice({
                     <span className="w-24 text-slate-700">Pelanggan</span>
                     <span className="uppercase">: {storeName}</span>
                   </div>
-                  <div className="flex">
-                    <span className="w-24 shrink-0 text-slate-700">Alamat</span>
-                    <span>: {fullStoreAddress}</span>
-                  </div>
                 </div>
-
                 {/* Kolom Kanan: Dept, User & PPN (tanpa bold) */}
                 <div className="col-span-3 text-right space-y-0.5 font-normal">
                   <div>Dept. : {template.departmentCode || 'UTM'}</div>
@@ -271,6 +266,12 @@ export default function ContinuousFormInvoice({
                       {pageIdx + 1}/{totalPages}
                     </div>
                   )}
+                </div>
+
+                {/* Baris Alamat Full-Width dari Kolom Tengah sampai Ujung Kanan (tanpa wrap & truncate) */}
+                <div className="col-start-5 col-span-8 flex font-normal">
+                  <span className="w-24 shrink-0 text-slate-700">Alamat</span>
+                  <span className="whitespace-nowrap">: {fullStoreAddress}</span>
                 </div>
               </div>
             ) : (
@@ -288,13 +289,13 @@ export default function ContinuousFormInvoice({
               <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-t border-b border-black font-bold">
-                  {template.showItemNo && <th className="py-1 pr-2.5 text-center whitespace-nowrap">No.</th>}
-                  {template.showItemSku && <th className="py-1 pr-3 whitespace-nowrap">Kode Item</th>}
-                  <th className="py-1 pr-3 w-full">Nama Item</th>
-                  <th className="py-1 px-3 text-right whitespace-nowrap">Jml Satuan</th>
-                  <th className="py-1 px-3 text-right whitespace-nowrap">Harga</th>
-                  {template.showDiscountCol && <th className="py-1 px-3 text-right whitespace-nowrap">Pot</th>}
-                  <th className="py-1 pl-3 text-right whitespace-nowrap">Total</th>
+                  {template.showItemNo && <th className="py-1 pr-2 text-center whitespace-nowrap">No.</th>}
+                  {template.showItemSku && <th className="py-1 pr-2.5 whitespace-nowrap">Kode Item</th>}
+                  <th className="py-1 pr-2 w-full">Nama Item</th>
+                  <th className="py-1 px-2 text-right whitespace-nowrap">Jml Satuan</th>
+                  <th className="py-1 px-2 text-right whitespace-nowrap">Harga</th>
+                  {template.showDiscountCol && <th className="py-1 px-2 text-right whitespace-nowrap">Pot</th>}
+                  <th className="py-1 pl-2 text-right whitespace-nowrap">Total</th>
                 </tr>
               </thead>
               <tbody className="font-normal">
