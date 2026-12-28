@@ -44,6 +44,8 @@ export interface InvoiceTemplateConfig {
   signerLeft: string;
   signerRight: string;
   fontSize: '9px' | '10px' | '11px' | '12px' | '13px';
+  dotMatrixFont: 'draft' | 'nlq_roman' | 'nlq_sans_serif';
+  dotMatrixPitch: '10cpi' | '12cpi';
 }
 
 export const DEFAULT_INVOICE_TEMPLATE: InvoiceTemplateConfig = {
@@ -58,6 +60,8 @@ export const DEFAULT_INVOICE_TEMPLATE: InvoiceTemplateConfig = {
   signerLeft: 'Hormat Kami',
   signerRight: 'Penerima',
   fontSize: '11px',
+  dotMatrixFont: 'draft',
+  dotMatrixPitch: '10cpi',
 };
 
 interface UserProfile {
@@ -721,6 +725,35 @@ export default function AdminSettingsPage() {
                     >
                       <option value="continuous_half_letter">Continuous Form 9.5 x 5.5 inch (Epson LX-310 1/2 Letter/Wartel)</option>
                       <option value="continuous_a4">Continuous Form 9.5 x 11 inch (Full Page A4)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="font-bold block mb-1 text-slate-700 dark:text-slate-300">
+                      Kualitas &amp; Font Bawaan Printer (ESC/P)
+                    </label>
+                    <select
+                      value={templateConfig.dotMatrixFont || 'draft'}
+                      onChange={(e) => setTemplateConfig({ ...templateConfig, dotMatrixFont: e.target.value as any })}
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    >
+                      <option value="draft">Draft (Paling Cepat &amp; Tajam di 3-Ply)</option>
+                      <option value="nlq_roman">NLQ Roman (Tebal &amp; Halus, Berkait/Serif)</option>
+                      <option value="nlq_sans_serif">NLQ Sans Serif (Tebal &amp; Modern, Tanpa Kait)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="font-bold block mb-1 text-slate-700 dark:text-slate-300">
+                      Ukuran Huruf / Pitch Printer (ESC/P)
+                    </label>
+                    <select
+                      value={templateConfig.dotMatrixPitch || '10cpi'}
+                      onChange={(e) => setTemplateConfig({ ...templateConfig, dotMatrixPitch: e.target.value as any })}
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    >
+                      <option value="10cpi">10 CPI Pica (Huruf Besar, 80 Kolom Penuh — Direkomendasikan)</option>
+                      <option value="12cpi">12 CPI Elite (Huruf Lebih Kecil &amp; Padat, 92 Kolom)</option>
                     </select>
                   </div>
                 </div>

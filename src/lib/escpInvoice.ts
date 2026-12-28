@@ -2,9 +2,8 @@ import { formatDateDDMMYYYY } from '@/lib/formatDate';
 import { angkaTerbilang, ContinuousFormInvoiceProps, InvoiceItem } from '@/components/ContinuousFormInvoice';
 
 // Paperline CF K3 W PRS (9.5 x 11" dibagi 2 = 9.5 x 5.5", area cetak bersih 20.32 x 13.97 cm):
-// - 10 CPI (ESC P + DC2 cancel condensed) pada lebar 8.0" = tepat 80 kolom penuh kiri-ke-kanan, huruf besar & jelas
+// - 10 CPI (ESC P + DC2) = 80 kolom penuh; 12 CPI (ESC M + DC2) = 92 kolom
 // - 6 LPI (ESC 2) pada tinggi 5.5" = tepat 33 baris per lembar (ESC C 33)
-export const ESCP_COLS = 80;
 export const ESCP_LINES_PER_PAGE = 33;
 
 const ESC = '\x1B';
@@ -53,16 +52,11 @@ function wrapText(text: string, maxWidth: number): string[] {
   return lines;
 }
 
-function formatItemRow(idx: number, it: InvoiceItem): string {
-  // Total = 80 kolom:
-  // No(2) + ' '(1) + Kode(8) + ' '(1) + Nama(29) + ' '(1) + JmlSat(9) + ' '(1) + Harga(10) + ' '(1) + Pot(4) + ' '(1) + Total(12) = 80
-  const noCol = padLeft(String(idx), 2);
-  const skuCol = padRight((it.sku || '-').toUpperCase(), 8);
-  const nameCol = padRight(it.name || '', 29);
-  const qtyStr = Number(it.quantity || 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const jmlSatCol = padLeft(`${qtyStr} ${it.unit_name || ''}`.trim(), 9);
-  const hargaCol = padLeft(fmtNum(it.unit_price), 10);
-
+function formatItemRow(idx: number, it: InvoiceItem, is12Cpi: boolean): string {
+  const qtyStr = Number(it.quantity || 0).toLocaleString('id-ID', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
   const rawSub = Number(it.quantity || 0) * Number(it.unit_price || 0);
   const discPct =
     it.discount_percent !== undefined
@@ -70,13 +64,33 @@ function formatItemRow(idx: number, it: InvoiceItem): string {
       : rawSub > it.total_price && rawSub > 0
       ? Math.round(((rawSub - it.total_price) / rawSub) * 100)
       : 0;
-  const potCol = padLeft(discPct > 0 ? `${discPct}%` : '0,00', 4);
-  const totalCol = padLeft(fmtNum(it.total_price), 12);
 
-  return `${noCol} ${skuCol} ${nameCol} ${jmlSatCol} ${hargaCol} ${potCol} ${totalCol}`;
+  if (is12Cpi) {
+    // 92 cols: No(3) + ' ' + Kode(10) + ' ' + Nama(30) + ' ' + JmlSat(11) + ' ' + Harga(12) + ' ' + Pot(6) + ' ' + Total(14)
+    return [
+      padLeft(String(idx), 3),
+      padRight((it.sku || '-').toUpperCase(), 10),
+      padRight(it.name || '', 30),
+      padLeft(`${qtyStr} ${it.unit_name || ''}`.trim(), 11),
+      padLeft(fmtNum(it.unit_price), 12),
+      padLeft(discPct > 0 ? `${discPct}%` : '0,00', 6),
+      padLeft(fmtNum(it.total_price), 14),
+    ].join(' ');
+  }
+
+  // 80 cols (10 CPI): No(2) + ' ' + Kode(8) + ' ' + Nama(29) + ' ' + JmlSat(9) + ' ' + Harga(10) + ' ' + Pot(4) + ' ' + Total(12)
+  return [
+    padLeft(String(idx), 2),
+    padRight((it.sku || '-').toUpperCase(), 8),
+    padRight(it.name || '', 29),
+    padLeft(`${qtyStr} ${it.unit_name || ''}`.trim(), 9),
+    padLeft(fmtNum(it.unit_price), 10),
+    padLeft(discPct > 0 ? `${discPct}%` : '0,00', 4),
+    padLeft(fmtNum(it.total_price), 12),
+  ].join(' ');
 }
 
-function buildFirstPageHeader(props: ContinuousFormInvoiceProps): EscpLine[] {
+function buildFirstPageHeader(props: ContinuousFormInvoiceProps, is12Cpi: boolean): EscpLine[] {
   const tpl = props.customTemplate || {};
   const title = (tpl.documentTitle || 'FAKTUR PENJUALAN').toUpperCase();
   const subCode = (tpl.subHeaderCode || '168').trim();
@@ -88,50 +102,58 @@ function buildFirstPageHeader(props: ContinuousFormInvoiceProps): EscpLine[] {
       ? `${cleanAddr} ${cleanZone}`.trim()
       : cleanAddr || cleanZone;
 
-  const left1 = padRight(title, 22);
-  const mid1 = padRight(`No Transaksi : ${props.invoiceNo || '-'}`, 41);
-  const right1 = padLeft(`Dept. : ${dept}`, 17);
-
-  const left2 = padRight(subCode, 22);
-  const mid2 = padRight(`Tanggal      : ${formatDateDDMMYYYY(props.orderDate || '')}`, 41);
-  const right2 = padLeft('User  : ADMIN', 17);
-
-  const left3 = padRight('', 22);
-  const mid3 = padRight(`Kode Sales   : ${props.salesName || 'Admin'}`, 41);
-  const right3 = padLeft('PPN   : Non', 17);
-
-  const mid4 = padRight(`Pelanggan    : ${(props.storeName || '').toUpperCase()}`, 58);
-  const mid5 = padRight(`Alamat       : ${fullAddr}`, 58);
+  const leftW = is12Cpi ? 26 : 22;
+  const midW = is12Cpi ? 48 : 41;
+  const rightW = is12Cpi ? 18 : 17;
+  const spanW = midW + rightW;
 
   return [
-    { text: `${left1}${mid1}${right1}`, bold: true },
-    { text: `${left2}${mid2}${right2}` },
-    { text: `${left3}${mid3}${right3}` },
-    { text: `${' '.repeat(22)}${mid4}` },
-    { text: `${' '.repeat(22)}${mid5}` },
+    {
+      text: `${padRight(title, leftW)}${padRight(`No Transaksi : ${props.invoiceNo || '-'}`, midW)}${padLeft(`Dept. : ${dept}`, rightW)}`,
+      bold: true,
+    },
+    {
+      text: `${padRight(subCode, leftW)}${padRight(`Tanggal      : ${formatDateDDMMYYYY(props.orderDate || '')}`, midW)}${padLeft('User  : ADMIN', rightW)}`,
+    },
+    {
+      text: `${padRight('', leftW)}${padRight(`Kode Sales   : ${props.salesName || 'Admin'}`, midW)}${padLeft('PPN   : Non', rightW)}`,
+    },
+    {
+      text: `${' '.repeat(leftW)}${padRight(`Pelanggan    : ${(props.storeName || '').toUpperCase()}`, spanW)}`,
+    },
+    {
+      text: `${' '.repeat(leftW)}${padRight(`Alamat       : ${fullAddr}`, spanW)}`,
+    },
   ];
 }
 
-function buildTableHeader(): EscpLine[] {
-  const sep = '-'.repeat(ESCP_COLS);
-  const hdr =
-    padLeft('No', 2) +
-    ' ' +
-    padRight('Kode', 8) +
-    ' ' +
-    padRight('Nama Item', 29) +
-    ' ' +
-    padLeft('Jml Sat', 9) +
-    ' ' +
-    padLeft('Harga', 10) +
-    ' ' +
-    padLeft('Pot', 4) +
-    ' ' +
-    padLeft('Total', 12);
+function buildTableHeader(is12Cpi: boolean): EscpLine[] {
+  const cols = is12Cpi ? 92 : 80;
+  const sep = '-'.repeat(cols);
+  const hdr = is12Cpi
+    ? [
+        padLeft('No.', 3),
+        padRight('Kode Item', 10),
+        padRight('Nama Item', 30),
+        padLeft('Jml Satuan', 11),
+        padLeft('Harga', 12),
+        padLeft('Pot', 6),
+        padLeft('Total', 14),
+      ].join(' ')
+    : [
+        padLeft('No', 2),
+        padRight('Kode', 8),
+        padRight('Nama Item', 29),
+        padLeft('Jml Sat', 9),
+        padLeft('Harga', 10),
+        padLeft('Pot', 4),
+        padLeft('Total', 12),
+      ].join(' ');
   return [{ text: sep }, { text: hdr, bold: true }, { text: sep }];
 }
 
-function buildFooter(props: ContinuousFormInvoiceProps, sortedItems: InvoiceItem[]): EscpLine[] {
+function buildFooter(props: ContinuousFormInvoiceProps, sortedItems: InvoiceItem[], is12Cpi: boolean): EscpLine[] {
+  const cols = is12Cpi ? 92 : 80;
   const tpl = props.customTemplate || {};
   const signerLeft = tpl.signerLeft || 'Hormat Kami';
   const signerRight = tpl.signerRight || 'Penerima';
@@ -139,62 +161,81 @@ function buildFooter(props: ContinuousFormInvoiceProps, sortedItems: InvoiceItem
   const dueDate = props.dueDate || 'Tunai';
   const isCredit = dueDate !== 'Tunai' && !dueDate.toLowerCase().includes('tunai');
   const grandTotal = Number(props.grandTotal || 0);
-  const terbilangLines = wrapText(`Terbilang : ${angkaTerbilang(grandTotal)}`, 28);
 
+  const leftW = is12Cpi ? 34 : 28;
+  const midW = is12Cpi ? 27 : 25;
+  const rightW = is12Cpi ? 27 : 25;
+  const colGap = is12Cpi ? '  ' : ' ';
+
+  const terbilangLines = wrapText(`Terbilang : ${angkaTerbilang(grandTotal)}`, leftW);
   const cleanNotes = (props.notes || '').replace(/\[TOP:\d+\]\s*/g, '').trim();
-  const lines: EscpLine[] = [{ text: '-'.repeat(ESCP_COLS) }];
+  const lines: EscpLine[] = [{ text: '-'.repeat(cols) }];
 
   if (cleanNotes) {
-    lines.push({ text: `Keterangan : ${cleanNotes.slice(0, ESCP_COLS - 13)}` });
+    lines.push({ text: `Keterangan : ${cleanNotes.slice(0, cols - 13)}` });
   }
 
-  // 3 kolom footer (28 + 1 + 25 + 1 + 25 = 80)
-  const leftRows = [
-    `${padRight(signerLeft, 13)} ${padRight(signerRight, 14)}`,
-    '',
-    '',
-    '(...........) (............)',
-    ...terbilangLines,
-  ];
+  const leftRows = is12Cpi
+    ? [
+        `${padRight(signerLeft, 16)}  ${padRight(signerRight, 16)}`,
+        '',
+        '',
+        '(..............)  (..............)',
+        ...terbilangLines,
+      ]
+    : [
+        `${padRight(signerLeft, 13)} ${padRight(signerRight, 14)}`,
+        '',
+        '',
+        '(...........) (............)',
+        ...terbilangLines,
+      ];
 
   const qtyStr = totalQty.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const midLabelW = is12Cpi ? 12 : 11;
+  const midValW = midW - midLabelW;
   const midRows = [
-    `${padRight('Jml Item :', 11)}${padLeft(qtyStr, 14)}`,
-    `${padRight('Potongan :', 11)}${padLeft('0,00 %  0,00', 14)}`,
-    `${padRight('Pajak    :', 11)}${padLeft('0,00 %  0,00', 14)}`,
-    `${padRight('Biaya Ln :', 11)}${padLeft('0,00', 14)}`,
-    `${padRight('Tgl Jt   :', 11)}${padLeft(dueDate, 14)}`,
+    `${padRight('Jml Item :', midLabelW)}${padLeft(qtyStr, midValW)}`,
+    `${padRight('Potongan :', midLabelW)}${padLeft('0,00 %  0,00', midValW)}`,
+    `${padRight('Pajak    :', midLabelW)}${padLeft('0,00 %  0,00', midValW)}`,
+    `${padRight('Biaya Ln :', midLabelW)}${padLeft('0,00', midValW)}`,
+    `${padRight('Tgl Jt   :', midLabelW)}${padLeft(dueDate, midValW)}`,
   ];
 
+  const rightLabelW = is12Cpi ? 13 : 12;
+  const rightValW = rightW - rightLabelW;
   const rightRows = [
-    `${padRight('Sub Total  :', 12)}${padLeft(fmtNum(grandTotal), 13)}`,
-    `${padRight('Total Akhir:', 12)}${padLeft(fmtNum(grandTotal), 13)}`,
-    `${padRight('DP PO      :', 12)}${padLeft('0,00', 13)}`,
-    `${padRight('Tunai      :', 12)}${padLeft(isCredit ? '0,00' : fmtNum(grandTotal), 13)}`,
+    `${padRight('Sub Total  :', rightLabelW)}${padLeft(fmtNum(grandTotal), rightValW)}`,
+    `${padRight('Total Akhir:', rightLabelW)}${padLeft(fmtNum(grandTotal), rightValW)}`,
+    `${padRight('DP PO      :', rightLabelW)}${padLeft('0,00', rightValW)}`,
+    `${padRight('Tunai      :', rightLabelW)}${padLeft(isCredit ? '0,00' : fmtNum(grandTotal), rightValW)}`,
   ];
 
   const rowCount = Math.max(leftRows.length, midRows.length, rightRows.length);
   for (let i = 0; i < rowCount; i++) {
-    const l = padRight(leftRows[i] || '', 28);
-    const m = padRight(midRows[i] || '', 25);
-    const r = padRight(rightRows[i] || '', 25);
-    lines.push({ text: `${l} ${m} ${r}`, bold: i === 1 });
+    const l = padRight(leftRows[i] || '', leftW);
+    const m = padRight(midRows[i] || '', midW);
+    const r = padRight(rightRows[i] || '', rightW);
+    lines.push({ text: `${l}${colGap}${m}${colGap}${r}`, bold: i === 1 });
   }
 
   return lines;
 }
 
 /**
- * Bangun halaman-halaman ESC/P tepat 33 baris x 80 kolom per lembar (5.5" x 8.0" @ 10 CPI).
+ * Bangun halaman-halaman ESC/P tepat 33 baris per lembar (80 kolom @ 10 CPI atau 92 kolom @ 12 CPI).
  */
 export function buildEscpPages(props: ContinuousFormInvoiceProps): EscpLine[][] {
+  const is12Cpi = props.customTemplate?.dotMatrixPitch === '12cpi';
+  const cols = is12Cpi ? 92 : 80;
+
   const sortedItems = [...(props.items || [])].sort((a, b) =>
     (a.name || '').localeCompare(b.name || '', undefined, { numeric: true })
   );
 
-  const firstHeader = buildFirstPageHeader(props);
-  const tableHeader = buildTableHeader();
-  const footer = buildFooter(props, sortedItems);
+  const firstHeader = buildFirstPageHeader(props, is12Cpi);
+  const tableHeader = buildTableHeader(is12Cpi);
+  const footer = buildFooter(props, sortedItems, is12Cpi);
 
   const capSingle = ESCP_LINES_PER_PAGE - firstHeader.length - tableHeader.length - footer.length;
   const capFirstNoFooter = ESCP_LINES_PER_PAGE - firstHeader.length - tableHeader.length;
@@ -237,13 +278,13 @@ export function buildEscpPages(props: ContinuousFormInvoiceProps): EscpLine[][] 
       const storeUpper = (props.storeName || '').toUpperCase();
       const pageLabel = `${pageIdx + 1}/${totalPages}`;
       pageLines.push({
-        text: `${padRight(storeUpper, ESCP_COLS - pageLabel.length)}${pageLabel}`,
+        text: `${padRight(storeUpper, cols - pageLabel.length)}${pageLabel}`,
       });
     }
 
     pageLines.push(...tableHeader);
     chunk.items.forEach((it, idx) => {
-      pageLines.push({ text: formatItemRow(chunk.startIdx + idx + 1, it) });
+      pageLines.push({ text: formatItemRow(chunk.startIdx + idx + 1, it, is12Cpi) });
     });
 
     if (isLast) {
@@ -267,8 +308,20 @@ export function buildEscpPages(props: ContinuousFormInvoiceProps): EscpLine[][] 
  * Konversi seluruh halaman menjadi byte string Raw ESC/P siap kirim ke Epson LX-310.
  */
 export function buildEscpRawDocument(invoices: ContinuousFormInvoiceProps[]): string {
-  // Reset printer, cancel Condensed (DC2), set 6 LPI, panjang 33 baris (5.5"), pitch 10 CPI Pica (ESC P), Draft (ESC x 0)
-  const initSeq = `${ESC}@${DC2}${ESC}2${ESC}C${String.fromCharCode(ESCP_LINES_PER_PAGE)}${ESC}P${ESC}x\x00`;
+  const firstTpl = invoices[0]?.customTemplate;
+  const is12Cpi = firstTpl?.dotMatrixPitch === '12cpi';
+  const fontMode = firstTpl?.dotMatrixFont || 'draft';
+
+  const pitchSeq = is12Cpi ? `${ESC}M` : `${ESC}P`;
+  const qualityFontSeq =
+    fontMode === 'nlq_roman'
+      ? `${ESC}x\x01${ESC}k\x00`
+      : fontMode === 'nlq_sans_serif'
+      ? `${ESC}x\x01${ESC}k\x01`
+      : `${ESC}x\x00`;
+
+  // Reset printer, cancel Condensed (DC2), set 6 LPI, panjang 33 baris (5.5"), pitch & font sesuai pengaturan
+  const initSeq = `${ESC}@${DC2}${ESC}2${ESC}C${String.fromCharCode(ESCP_LINES_PER_PAGE)}${pitchSeq}${qualityFontSeq}`;
   let out = initSeq;
 
   for (const inv of invoices) {

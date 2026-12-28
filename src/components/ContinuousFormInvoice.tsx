@@ -47,6 +47,8 @@ export interface InvoiceTemplateOptions {
   signerRight?: string;
   itemsPerPage?: number;
   fontSize?: '9px' | '10px' | '11px' | '12px' | '13px';
+  dotMatrixFont?: 'draft' | 'nlq_roman' | 'nlq_sans_serif';
+  dotMatrixPitch?: '10cpi' | '12cpi';
 }
 
 export interface ContinuousFormInvoiceProps {
