@@ -49,6 +49,7 @@ import {
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import ContinuousFormInvoice from '@/components/ContinuousFormInvoice';
+import { buildEscpPages, buildEscpRawDocument } from '@/lib/escpInvoice';
 import DateDropdownPicker from '@/components/DateDropdownPicker';
 import { formatDateDDMMYYYY } from '@/lib/formatDate';
 import SearchableStoreSelect from '@/components/SearchableStoreSelect';
@@ -223,6 +224,65 @@ export default function AdminDashboardPage() {
   // Modal Print Preview Faktur Penjualan (Single & Batch)
   const [printingOrdersList, setPrintingOrdersList] = useState<any[]>([]);
   const [invoiceTemplate, setInvoiceTemplate] = useState<any>(null);
+  const [printPreviewMode, setPrintPreviewMode] = useState<'escp' | 'html'>('escp');
+  const [printingEscp, setPrintingEscp] = useState(false);
+
+  const buildOrderInvoiceProps = (orderItem: any) => ({
+    invoiceNo: orderItem.invoice?.invoice_no || `INV-${orderItem.order_no.replace('SO-', '')}`,
+    orderNo: orderItem.order_no,
+    storeName: orderItem.store?.name,
+    storeAddress: orderItem.store?.address,
+    storeZone: orderItem.store?.zone_code,
+    storePhone: orderItem.store?.phone_wa,
+    salesName: orderItem.sales?.full_name || 'Admin',
+    orderDate: formatDateDDMMYYYY(orderItem.order_date),
+    dueDate: (() => {
+      const m = typeof orderItem.admin_notes === 'string' ? orderItem.admin_notes.match(/\[TOP:(\d+)\]/) : null;
+      const td = m ? Number(m[1]) : 0;
+      return td > 0 ? `${td} Hari (TOP)` : 'Tunai';
+    })(),
+    notes: (orderItem.customer_notes || orderItem.admin_notes || '').replace(/\[TOP:\d+\]\s*/g, ''),
+    items: (orderItem.items || []).map((it: any) => ({
+      name: it.product?.name || 'Item',
+      sku: it.product?.sku,
+      unit_name: it.unit_name,
+      quantity: it.quantity,
+      unit_price: it.unit_price,
+      discount_percent: it.discount_percent || 0,
+      total_price: it.total_price,
+    })),
+    grandTotal: orderItem.grand_total,
+    customTemplate: invoiceTemplate || undefined,
+  });
+
+  const handlePrintEscpDirect = async () => {
+    if (printingOrdersList.length === 0 || printingEscp) return;
+    setPrintingEscp(true);
+    try {
+      const raw = buildEscpRawDocument(printingOrdersList.map(buildOrderInvoiceProps));
+      const base64 = btoa(raw);
+      const res = await fetch('http://127.0.0.1:9100/print', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ raw: base64, isBase64: true }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || 'Gagal mengirim ke helper printer.');
+      }
+      showToast(
+        `Berhasil mencetak ${printingOrdersList.length} faktur ke ${json.printer || 'Epson LX-310'}!`,
+        'success'
+      );
+    } catch {
+      showToast(
+        'Helper Print Lokal (port 9100) belum berjalan di PC ini. Jalankan print-helper/start-print-helper.bat atau gunakan Cetak Browser.',
+        'error'
+      );
+    } finally {
+      setPrintingEscp(false);
+    }
+  };
 
   const loadInvoiceTemplate = () => {
     try {
@@ -4089,7 +4149,7 @@ export default function AdminDashboardPage() {
       {printingOrdersList.length > 0 && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
           <div className="my-auto w-full max-w-4xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 space-y-6">
-            <div className="flex items-center justify-between border-b pb-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
               <div>
                 <h3 className="font-bold text-base flex items-center gap-2">
                   <Printer className="w-4 h-4 text-emerald-600" />
@@ -4098,17 +4158,56 @@ export default function AdminDashboardPage() {
                 <p className="text-xs text-slate-500">
                   {printingOrdersList.length > 1
                     ? `Mencetak ${printingOrdersList.length} faktur terpilih sekaligus ke printer.`
-                    : 'Format faktur penjualan siap dicetak sesuai konfigurasi template.'}
+                    : 'Preview Dot-Matrix (33 baris × 92 kolom) sama persis dengan output printer 9,5×5,5 inci.'}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-100 dark:bg-slate-800 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setPrintPreviewMode('escp')}
+                    className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                      printPreviewMode === 'escp'
+                        ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-2xs'
+                        : 'text-slate-500'
+                    }`}
+                  >
+                    Dot-Matrix (ESC/P)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPrintPreviewMode('html')}
+                    className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                      printPreviewMode === 'html'
+                        ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-2xs'
+                        : 'text-slate-500'
+                    }`}
+                  >
+                    HTML Browser
+                  </button>
+                </div>
+
                 <button
-                  onClick={() => window.print()}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-600/30 cursor-pointer"
+                  type="button"
+                  onClick={handlePrintEscpDirect}
+                  disabled={printingEscp}
+                  className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-600/30 cursor-pointer"
                 >
                   <Printer className="w-4 h-4" />
-                  Cetak {printingOrdersList.length > 1 ? `Semua (${printingOrdersList.length})` : 'Faktur'}
+                  {printingEscp
+                    ? 'Mengirim ke Printer...'
+                    : `Cetak Dot-Matrix (${printingOrdersList.length})`}
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  Cetak Browser
+                </button>
+
                 <button onClick={() => setPrintingOrdersList([])} className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer">
                   <X className="w-5 h-5" />
                 </button>
@@ -4117,41 +4216,45 @@ export default function AdminDashboardPage() {
 
             {/* Render Setiap Faktur Berurutan */}
             <div className="space-y-6 max-h-[70vh] overflow-y-auto p-2 bg-slate-100 dark:bg-slate-950 rounded-xl">
-              {printingOrdersList.map((orderItem, oIdx) => (
-                <div key={orderItem.id} className="space-y-3 pb-4 border-b border-dashed border-slate-300 dark:border-slate-800">
-                  <div className="text-xs font-bold text-slate-500 px-2">
-                    Faktur #{oIdx + 1} dari {printingOrdersList.length}: {orderItem.store?.name} ({orderItem.order_no})
-                  </div>
+              {printingOrdersList.map((orderItem, oIdx) => {
+                const invProps = buildOrderInvoiceProps(orderItem);
+                const escpPages = printPreviewMode === 'escp' ? buildEscpPages(invProps) : [];
+                return (
+                  <div key={orderItem.id} className="space-y-3 pb-4 border-b border-dashed border-slate-300 dark:border-slate-800">
+                    <div className="text-xs font-bold text-slate-500 px-2">
+                      Faktur #{oIdx + 1} dari {printingOrdersList.length}: {orderItem.store?.name} ({orderItem.order_no})
+                    </div>
 
-                  <ContinuousFormInvoice
-                    invoiceNo={`INV-${orderItem.order_no.replace('SO-', '')}`}
-                    orderNo={orderItem.order_no}
-                    storeName={orderItem.store?.name}
-                    storeAddress={orderItem.store?.address}
-                    storeZone={orderItem.store?.zone_code}
-                    storePhone={orderItem.store?.phone_wa}
-                    salesName={orderItem.sales?.full_name || 'Admin'}
-                    orderDate={formatDateDDMMYYYY(orderItem.order_date)}
-                    dueDate={(() => {
-                      const m = typeof orderItem.admin_notes === 'string' ? orderItem.admin_notes.match(/\[TOP:(\d+)\]/) : null;
-                      const td = m ? Number(m[1]) : 0;
-                      return td > 0 ? `${td} Hari (TOP)` : 'Tunai';
-                    })()}
-                    notes={(orderItem.customer_notes || orderItem.admin_notes || '').replace(/\[TOP:\d+\]\s*/g, '')}
-                    items={orderItem.items.map((it: any) => ({
-                      name: it.product?.name || 'Item',
-                      sku: it.product?.sku,
-                      unit_name: it.unit_name,
-                      quantity: it.quantity,
-                      unit_price: it.unit_price,
-                      discount_percent: it.discount_percent || 0,
-                      total_price: it.total_price,
-                    }))}
-                    grandTotal={orderItem.grand_total}
-                    customTemplate={invoiceTemplate || undefined}
-                  />
-                </div>
-              ))}
+                    {printPreviewMode === 'escp' ? (
+                      <div className="space-y-4">
+                        {escpPages.map((pageLines, pIdx) => (
+                          <div
+                            key={pIdx}
+                            className="bg-[#fafaf7] text-black border border-slate-300 rounded-lg p-4 overflow-x-auto shadow-xs"
+                          >
+                            <div className="text-[10px] font-mono text-slate-400 mb-2 flex justify-between">
+                              <span>ESC/P Draft 12 CPI • 6 LPI (92 kolom × 33 baris = 9.5&quot; × 5.5&quot;)</span>
+                              <span>Lembar {pIdx + 1}/{escpPages.length}</span>
+                            </div>
+                            <pre className="font-mono text-[11px] leading-[1.35] whitespace-pre">
+                              {pageLines.map((ln, lIdx) => (
+                                <span
+                                  key={lIdx}
+                                  className={ln.bold ? 'font-bold block' : 'block'}
+                                >
+                                  {ln.text || ' '}
+                                </span>
+                              ))}
+                            </pre>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <ContinuousFormInvoice {...invProps} />
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
