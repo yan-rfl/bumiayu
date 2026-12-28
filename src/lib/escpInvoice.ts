@@ -108,6 +108,8 @@ function buildFirstPageHeader(props: ContinuousFormInvoiceProps, is12Cpi: boolea
   const rightW = is12Cpi ? 18 : 17;
   const spanW = midW + rightW;
 
+  const partyLabel = props.isPurchase ? 'Supplier ' : 'Pelanggan';
+
   return [
     {
       text: `${padRight(title, leftW)}${padRight(`No Transaksi : ${props.invoiceNo || '-'}`, midW)}${padLeft(`Dept. : ${dept}`, rightW)}`,
@@ -120,7 +122,7 @@ function buildFirstPageHeader(props: ContinuousFormInvoiceProps, is12Cpi: boolea
       text: `${padRight('', leftW)}${padRight(`Kode Sales   : ${props.salesName || 'Admin'}`, midW)}${padLeft('PPN   : Non', rightW)}`,
     },
     {
-      text: `${' '.repeat(leftW)}${padRight(`Pelanggan    : ${(props.storeName || '').toUpperCase()}`, spanW)}`,
+      text: `${' '.repeat(leftW)}${padRight(`${partyLabel}    : ${(props.storeName || '').toUpperCase()}`, spanW)}`,
     },
     {
       text: `${' '.repeat(leftW)}${padRight(`Alamat       : ${fullAddr}`, spanW)}`,

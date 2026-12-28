@@ -256,33 +256,47 @@ export default function AdminDashboardPage() {
     };
   }, [printingOrdersList]);
 
-  const buildOrderInvoiceProps = (orderItem: any) => ({
-    invoiceNo: orderItem.invoice?.invoice_no || `INV-${orderItem.order_no.replace('SO-', '')}`,
-    orderNo: orderItem.order_no,
-    storeName: orderItem.store?.name,
-    storeAddress: orderItem.store?.address,
-    storeZone: orderItem.store?.zone_code,
-    storePhone: orderItem.store?.phone_wa,
-    salesName: orderItem.sales?.full_name || 'Admin',
-    orderDate: formatDateDDMMYYYY(orderItem.order_date),
-    dueDate: (() => {
-      const m = typeof orderItem.admin_notes === 'string' ? orderItem.admin_notes.match(/\[TOP:(\d+)\]/) : null;
-      const td = m ? Number(m[1]) : 0;
-      return td > 0 ? `${td} Hari (TOP)` : 'Tunai';
-    })(),
-    notes: (orderItem.customer_notes || orderItem.admin_notes || '').replace(/\[TOP:\d+\]\s*/g, ''),
-    items: (orderItem.items || []).map((it: any) => ({
-      name: it.product?.name || 'Item',
-      sku: it.product?.sku,
-      unit_name: it.unit_name,
-      quantity: it.quantity,
-      unit_price: it.unit_price,
-      discount_percent: it.discount_percent || 0,
-      total_price: it.total_price,
-    })),
-    grandTotal: orderItem.grand_total,
-    customTemplate: invoiceTemplate || undefined,
-  });
+  const buildOrderInvoiceProps = (orderItem: any) => {
+    const isPurchase =
+      orderItem.order_no?.startsWith('PO-') ||
+      (typeof orderItem.admin_notes === 'string' && orderItem.admin_notes.includes('[FAKTUR_PEMBELIAN_STOK]'));
+    const baseTpl = invoiceTemplate || {};
+    return {
+      invoiceNo: isPurchase
+        ? orderItem.order_no
+        : orderItem.invoice?.invoice_no || `INV-${orderItem.order_no.replace('SO-', '')}`,
+      orderNo: orderItem.order_no,
+      isPurchase,
+      storeName: orderItem.store?.name,
+      storeAddress: orderItem.store?.address,
+      storeZone: orderItem.store?.zone_code,
+      storePhone: orderItem.store?.phone_wa,
+      salesName: orderItem.sales?.full_name || 'Admin',
+      orderDate: formatDateDDMMYYYY(orderItem.order_date),
+      dueDate: (() => {
+        const m = typeof orderItem.admin_notes === 'string' ? orderItem.admin_notes.match(/\[TOP:(\d+)\]/) : null;
+        const td = m ? Number(m[1]) : 0;
+        return td > 0 ? `${td} Hari (TOP)` : 'Tunai';
+      })(),
+      notes: (orderItem.customer_notes || orderItem.admin_notes || '')
+        .replace(/\[TOP:\d+\]\s*/g, '')
+        .replace(/\[FAKTUR_PEMBELIAN_STOK\]\s*/g, '')
+        .trim(),
+      items: (orderItem.items || []).map((it: any) => ({
+        name: it.product?.name || 'Item',
+        sku: it.product?.sku,
+        unit_name: it.unit_name,
+        quantity: it.quantity,
+        unit_price: it.unit_price,
+        discount_percent: it.discount_percent || 0,
+        total_price: it.total_price,
+      })),
+      grandTotal: orderItem.grand_total,
+      customTemplate: isPurchase
+        ? { ...baseTpl, documentTitle: 'FAKTUR PEMBELIAN' }
+        : invoiceTemplate || undefined,
+    };
+  };
 
   const handlePrintEscpDirect = async () => {
     if (printingOrdersList.length === 0 || printingEscp) return;

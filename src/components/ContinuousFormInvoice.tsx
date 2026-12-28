@@ -54,6 +54,7 @@ export interface InvoiceTemplateOptions {
 export interface ContinuousFormInvoiceProps {
   invoiceNo?: string;
   orderNo?: string;
+  isPurchase?: boolean;
   storeName?: string;
   storeAddress?: string;
   storeZone?: string;
@@ -71,6 +72,7 @@ export interface ContinuousFormInvoiceProps {
 export default function ContinuousFormInvoice({
   invoiceNo = 'INV-DRAFT',
   orderNo = 'SO-DRAFT',
+  isPurchase = false,
   storeName = 'TOKO BAROKAH',
   storeAddress = 'Bumiayu, Brebes',
   storeZone = '',
@@ -259,7 +261,7 @@ export default function ContinuousFormInvoice({
                     <span>: {salesName}</span>
                   </div>
                   <div className="flex">
-                    <span className="w-24 text-slate-700">Pelanggan</span>
+                    <span className="w-24 text-slate-700">{isPurchase ? 'Supplier' : 'Pelanggan'}</span>
                     <span className="uppercase">: {storeName}</span>
                   </div>
                 </div>
