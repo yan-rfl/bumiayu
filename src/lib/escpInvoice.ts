@@ -2,9 +2,10 @@ import { formatDateDDMMYYYY } from '@/lib/formatDate';
 import { angkaTerbilang, ContinuousFormInvoiceProps, InvoiceItem } from '@/components/ContinuousFormInvoice';
 
 // Paperline CF K3 W PRS (9.5 x 11" dibagi 2 = 9.5 x 5.5", area cetak bersih 20.32 x 13.97 cm):
-// - 10 CPI (ESC P + DC2) = 80 kolom penuh; 12 CPI (ESC M + DC2) = 92 kolom
-// - 6 LPI (ESC 2) pada tinggi 5.5" = tepat 33 baris per lembar (ESC C 33)
-export const ESCP_LINES_PER_PAGE = 33;
+// - Panjang fisik kertas = 33 baris @ 6 LPI (ESC C 33 = 5.5")
+// - Area cetak aman sebelum perforasi bawah = 29 baris (sisakan ~4 baris untuk margin atas/bawah sobekan)
+export const ESCP_PHYSICAL_LINES = 33;
+export const ESCP_LINES_PER_PAGE = 29;
 
 const ESC = '\x1B';
 const DC2 = '\x12';
@@ -320,8 +321,8 @@ export function buildEscpRawDocument(invoices: ContinuousFormInvoiceProps[]): st
       ? `${ESC}x\x01${ESC}k\x01`
       : `${ESC}x\x00`;
 
-  // Reset printer, cancel Condensed (DC2), set 6 LPI, panjang 33 baris (5.5"), pitch & font sesuai pengaturan
-  const initSeq = `${ESC}@${DC2}${ESC}2${ESC}C${String.fromCharCode(ESCP_LINES_PER_PAGE)}${pitchSeq}${qualityFontSeq}`;
+  // Reset printer, cancel Condensed (DC2), set 6 LPI, panjang fisik 33 baris (5.5"), pitch & font sesuai pengaturan
+  const initSeq = `${ESC}@${DC2}${ESC}2${ESC}C${String.fromCharCode(ESCP_PHYSICAL_LINES)}${pitchSeq}${qualityFontSeq}`;
   let out = initSeq;
 
   for (const inv of invoices) {
